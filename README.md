@@ -1,5 +1,7 @@
 # squad1 — PRANA-G Squad 1 (Generative & Inverse Core + Conditioning)
 
+[![ci](https://github.com/Pankaj837/squad1-pinn/actions/workflows/ci.yml/badge.svg)](https://github.com/Pankaj837/squad1-pinn/actions/workflows/ci.yml)
+
 One installable, tested Python package that replaces the scattered Squad 1 code (chemistry inverse, token encoder,
 generators, PCFM projection, cooling-plate POC, topology/lattice, PINN training) with a single set of **contracts**,
 **physics that is actually verified**, and a **hard-constraint projection** that provably lands on the physics manifold.
