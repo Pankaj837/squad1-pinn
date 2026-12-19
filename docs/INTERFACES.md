@@ -40,7 +40,9 @@ ProjectionResult(projected: CandidateDesign,          # SAME representation and 
 ```
 * `rejected[i]` ⇒ `projected.tensor[i]` is **bit-identical to the input** and `reject_reason[i]` is set
   (`excessive_correction`, `non_finite_result`).
-* `converged[i]` ⇒ physics residual RMS ≤ `tol` (default `1e-8`, scaled units, float64).
+* `converged[i]` ⇒ physics residual RMS ≤ `tol` (default `1e-8`, scaled units) **and** every channel inside its registered
+  range (`metadata["in_range"]`). Both are measured on the float64 result; casting back to a float32 input dtype leaves a
+  residual of up to ~1e-6 in the returned tensor.
 * Downstream code must treat `converged == False and rejected == False` as "improved but not on the manifold".
 
 ## 3. Conditioning vector (`CondSpec`)

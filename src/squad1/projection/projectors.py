@@ -23,10 +23,11 @@ from typing import Any
 
 import torch
 
-from squad1.errors import ConvergenceError, PhysicsError
+from squad1.errors import PhysicsError
 from squad1.physics.base import Physics
 
 CorrectionFn = Callable[[torch.Tensor, torch.Tensor], torch.Tensor]
+RANGE_TOL = 1e-6  # slack on the registered ranges, as a fraction of each channel's span (absorbs float32 rounding)
 
 
 def rms_correction(x_new: torch.Tensor, x_old: torch.Tensor) -> torch.Tensor:
@@ -34,10 +35,17 @@ def rms_correction(x_new: torch.Tensor, x_old: torch.Tensor) -> torch.Tensor:
     return (x_new - x_old).flatten(1).pow(2).mean(dim=1).sqrt()
 
 
+def in_registered_range(x: torch.Tensor, physics: Physics) -> torch.Tensor:
+    """Per-sample ``(B,)`` bool: every channel lies inside its registered range (``physics.bounds``)."""
+    lo, hi = physics.bounds(x)
+    slack = RANGE_TOL * (hi - lo)
+    return ((x >= lo - slack) & (x <= hi + slack)).flatten(1).all(dim=1)
+
+
 @dataclass
 class ProjectorConfig:
     max_iters: int = 10
-    tol: float = 1e-8  # converged when constraint RMS <= tol (scaled residual units, float64)
+    tol: float = 1e-8  # converged needs constraint RMS <= tol (scaled residual units, float64) AND in-range channels
     max_correction_rms: float | None = None  # rejection threshold (measured by the correction function)
     fixed_channels: Sequence[int] = field(default_factory=tuple)
 
@@ -82,13 +90,15 @@ class Projector(ABC):
             x = torch.where(rejected.view(-1, 1, 1, 1), x0, x)
             loss_after = torch.where(rejected, loss_before, loss_after)
             corr = torch.where(rejected, torch.zeros_like(corr), corr)
-        converged = (loss_after.sqrt() <= self.config.tol) & ~rejected
+        in_range = in_registered_range(x, physics)
+        converged = (loss_after.sqrt() <= self.config.tol) & in_range & ~rejected
         info.update(
             method=self.name,
             loss_before=loss_before,
             loss_after=loss_after,
             correction=corr,
             converged=converged,
+            in_range=in_range,
             rejected=rejected,
             reject_reason=reasons,
         )
@@ -146,7 +156,7 @@ class GaussNewtonProjector(Projector):
         h: float,
         mask: torch.Tensor,
         lam: torch.Tensor,
-    ) -> torch.Tensor:
+    ) -> tuple[torch.Tensor, bool]:
         B = x.shape[0]
         shape = x.shape[1:]
 
@@ -165,7 +175,7 @@ class GaussNewtonProjector(Projector):
         else:
             A = J.transpose(1, 2) @ J
             dx = -_damped_solve(A, J.transpose(1, 2) @ c.unsqueeze(-1), lam).squeeze(-1)
-        return (dx * finite.unsqueeze(1)).reshape(x.shape)
+        return (dx * finite.unsqueeze(1)).reshape(x.shape), True
 
     def _direction_cg(
         self,
@@ -175,8 +185,12 @@ class GaussNewtonProjector(Projector):
         h: float,
         mask: torch.Tensor,
         lam: torch.Tensor,
-    ) -> torch.Tensor:
-        """Matrix-free minimum-norm step: solve ``(J J^T + lam I) y = c`` by CG, ``dx = -J^T y``."""
+    ) -> tuple[torch.Tensor, bool]:
+        """Matrix-free minimum-norm step: solve ``(J J^T + lam I) y = c`` by CG, ``dx = -J^T y``.
+
+        The flag is False when CG ran out of iterations. The step is then inexact but still usable: the line search
+        only accepts it where it lowers the residual.
+        """
         cfg = self.config
         vjp_fn = torch.func.vjp(lambda z: physics.constraint_vector(z, h), x)[1]
         m = mask.reshape(x.shape)
@@ -193,6 +207,7 @@ class GaussNewtonProjector(Projector):
         d = r.clone()
         rs = (r * r).sum(dim=1)
         bn = c.norm(dim=1).clamp_min(1e-300)
+        solved = False
         for _ in range(cfg.cg_max_iter):
             Ad = jj(d)
             alpha = rs / (d * Ad).sum(dim=1).clamp_min(1e-300)
@@ -200,19 +215,22 @@ class GaussNewtonProjector(Projector):
             r = r - alpha[:, None] * Ad
             rs_new = (r * r).sum(dim=1)
             if bool((rs_new.sqrt() / bn < cfg.cg_tol).all()):
+                solved = True
                 break
             d = r + (rs_new / rs.clamp_min(1e-300))[:, None] * d
             rs = rs_new
-        else:
-            raise ConvergenceError(
-                f"CG (Gauss-Newton direction) did not reach {cfg.cg_tol:g} in {cfg.cg_max_iter} iterations"
-            )
-        return -jt(y)
+        return -jt(y), solved
 
     def _run(self, x0: torch.Tensor, physics: Physics, h: float) -> tuple[torch.Tensor, dict[str, Any]]:
         cfg = self.config
-        x = x0.clone()
-        base_mask = self._base_mask(x)
+        base_mask = self._base_mask(x0)
+        free = base_mask.reshape(x0.shape) > 0
+
+        def feasible(z: torch.Tensor) -> torch.Tensor:
+            """Clamp the free variables into the registered ranges; pinned channels keep their input values."""
+            return torch.where(free, physics.clamp_feasible(z), x0)
+
+        x = feasible(x0)  # an out-of-range candidate must not count as converged just because c(x0) = 0
         B = x.shape[0]
         M = physics.constraint_vector(x[:1], h).shape[1]
         D = x[0].numel()
@@ -222,6 +240,7 @@ class GaussNewtonProjector(Projector):
         if solver not in ("dense", "cg"):
             raise PhysicsError(f"linear_solver must be 'dense', 'cg' or 'auto', got {cfg.linear_solver!r}")
         iters = 0
+        cg_unconverged = False
         lam = torch.full((B,), cfg.damping, dtype=x.dtype, device=x.device)
         for it in range(cfg.max_iters):
             with torch.no_grad():
@@ -237,7 +256,9 @@ class GaussNewtonProjector(Projector):
             for _ in range(
                 cfg.active_set_rounds + 1
             ):  # projected GN: freeze variables the step would push through a bound
-                dx = direction(x, c, physics, h, mask, lam)
+                dx, solved = direction(x, c, physics, h, mask, lam)
+                if not solved:
+                    break
                 flat_dx, flat_x = dx.reshape(B, -1), x.reshape(B, -1)
                 at_lo, at_hi = (
                     (flat_x - lo.reshape(B, -1)) <= 1e-9 * span,
@@ -250,7 +271,7 @@ class GaussNewtonProjector(Projector):
             best_x, best_loss = x, loss
             for a in cfg.line_search:
                 with torch.no_grad():
-                    cand = physics.clamp_feasible(x + a * dx)
+                    cand = feasible(x + a * dx)
                     ln = physics.constraint_vector(cand, h).pow(2).mean(dim=1)
                 better = (ln < best_loss) & torch.isfinite(ln)
                 best_x = torch.where(better.view(B, 1, 1, 1), cand, best_x)
@@ -260,9 +281,12 @@ class GaussNewtonProjector(Projector):
             lam = torch.where(improved, (lam * 0.1).clamp_min(cfg.damping), (lam * 100).clamp(1e-8, cfg.max_damping))
             x = best_x
             iters = it + 1
+            if not solved:  # larger systems only get harder: stop here and leave the rest to the pipeline's fallback
+                cg_unconverged = True
+                break
             if not bool(improved.any()) and bool((lam[active] >= cfg.max_damping).all()):
                 break
-        return x, {"iterations": iters, "linear_solver": solver}
+        return x, {"iterations": iters, "linear_solver": solver, "cg_unconverged": cg_unconverged}
 
 
 # ------------------------------------------------------------------------------------------- exact solve

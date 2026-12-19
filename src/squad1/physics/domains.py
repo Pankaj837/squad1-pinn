@@ -288,7 +288,7 @@ class ThermalAdvection(_NewtonDomain):
 register_domain(
     DomainSpec(
         "navier_stokes",
-        (ChannelSpec("u", -2.0, 4.0), ChannelSpec("v", -1.0, 1.0), ChannelSpec("p", -4.0, 1.0)),
+        (ChannelSpec("u", -2.0, 4.0), ChannelSpec("v", -1.0, 1.0), ChannelSpec("p", -4.5, 1.0)),
         "Steady incompressible Navier-Stokes (u, v, p), verified on Kovasznay flow",
     )
 )

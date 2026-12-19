@@ -12,7 +12,7 @@ from squad1.contracts.channels import MODEL_HI, MODEL_LO, ChannelNormalizer
 from squad1.errors import ContractError, NonFiniteError
 from squad1.physics import BiotPhysics, DarcyBC, DarcyPhysics, get_physics
 from squad1.physics.base import Physics
-from squad1.projection.projectors import Projector, get_projector, rms_correction
+from squad1.projection.projectors import Projector, get_projector, in_registered_range, rms_correction
 
 
 def physics_for(candidate: CandidateDesign) -> Physics:
@@ -65,7 +65,9 @@ class PCFMPipeline:
     * the result is returned in the representation and dtype of the input;
     * projection runs **in model space** (see :class:`ModelSpacePhysics`): ``max_correction_rms`` is RMS per element in
       ``[-1, 1]`` units, so the threshold means the same for every channel and grid size;
-    * rejected samples are returned unchanged (bit-identical) with a reason.
+    * rejected samples are returned unchanged (bit-identical) with a reason;
+    * ``converged`` means residual RMS <= ``tol`` **and** every channel inside its registered range. It describes the
+      ``compute_dtype`` (float64) result; casting back to a float32 input dtype adds its own rounding.
     """
 
     def __init__(
@@ -109,9 +111,10 @@ class PCFMPipeline:
         with torch.no_grad():
             loss = physics.loss(dep, h)
             corr = rms_correction(dep, x0)
+            in_range = in_registered_range(dep, physics)
         cap = self.projector.config.max_correction_rms
         tol = self.projector.config.tol
-        ok = todo & torch.isfinite(loss) & (loss.sqrt() <= tol) & (loss < info["loss_after"])
+        ok = todo & torch.isfinite(loss) & (loss.sqrt() <= tol) & (loss < info["loss_after"]) & in_range
         for b in range(x.shape[0]):
             if not bool(ok[b]):
                 continue
@@ -119,6 +122,7 @@ class PCFMPipeline:
             x[b] = dep[b]
             info["loss_after"][b] = loss[b]
             info["correction"][b] = corr[b]
+            info["in_range"][b] = True
             if cap is not None and float(corr[b]) > cap:
                 info["rejected"][b] = True
                 info["reject_reason"][b] = "excessive_correction"
@@ -134,7 +138,9 @@ class PCFMPipeline:
             raise ContractError(f"expected CandidateDesign, got {type(candidate).__name__}")
         t0 = time.perf_counter()
         in_dtype = candidate.tensor.dtype
-        physics = ModelSpacePhysics(self.physics or physics_for(candidate))
+        inner = self.physics or physics_for(candidate)
+        inner.check(candidate.to_physical().tensor)  # e.g. k <= 0: the log-scaled model space would hide it
+        physics = ModelSpacePhysics(inner)
         x0 = candidate.to_model().tensor.to(self.compute_dtype)
         x, info = self.projector.project(x0, physics, candidate.h, rms_correction)
         fallback = self._fallback(x, x0, info, physics, candidate.h)
@@ -162,7 +168,8 @@ class PCFMPipeline:
             method=info["method"],
             runtime_s=time.perf_counter() - t0,
             metadata={
-                **{k: v for k, v in info.items() if k in ("linear_solver",)},
+                **{k: v for k, v in info.items() if k in ("linear_solver", "cg_unconverged")},
                 "fallback_solve": fallback,
+                "in_range": info["in_range"].tolist(),
             },
         )

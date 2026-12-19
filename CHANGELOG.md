@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+* `converged` / `accepted` could be true for designs outside their registered ranges. Both now require in-range channels, Gauss–Newton starts from the clamped candidate, and the exact-solve fallback is range-checked.
+* A batch with different boundary specs was projected onto the first spec's pressures, and boundaries Darcy cannot represent were ignored. Both raise `ConditioningError`.
+* `max_residual_rms_gate` did not affect `accepted`.
+* Running out of CG iterations raised `ConvergenceError` and aborted the batch before the fallback could run (seen at 48×48). The sample is now flagged and handed to the fallback.
+* Non-positive permeability was hidden by the log-scaled model space; it raises `PhysicsError`.
+* `compile_rule("9**9**9**9", ...)` hung; it raises `UnsafeExpressionError`.
+* `sample(seed=None)` returned the same batch every time; it now follows the global RNG.
+* Navier–Stokes data generation failed on about 2 % of samples (pressure below the registered range; now −4.5).
+* `optimize_layout` mixed CPU and GPU tensors with its default config.
+
+**Changed**: benchmarks G2, G3, G7 and `collect_evidence.py` are seeded; documentation claims corrected to match the evidence.
+
+**Compatibility**: a Navier–Stokes generator trained with the old pressure range must be retrained or use the old `ChannelSpec`.
+
 ## 1.0.0 — first integrated release
 
 Consolidates the Squad 1 components into one package (see README for the module map). Compared with the code it replaces:

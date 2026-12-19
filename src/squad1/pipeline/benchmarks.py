@@ -94,6 +94,7 @@ def _batch_random(n: int, size: int, dev: torch.device, dtype: torch.dtype) -> t
 
 # ------------------------------------------------------------------------------------------------- G2
 def g2_projection(dev: torch.device, size: int, batch: int) -> dict[str, Any]:
+    seed_everything(0)
     phys = DarcyPhysics()
     h = 1.0 / (size - 1)
     x0 = _darcy_batch(batch, size, dev, torch.float64)
@@ -127,6 +128,7 @@ def g2_projection(dev: torch.device, size: int, batch: int) -> dict[str, Any]:
 
 # ------------------------------------------------------------------------------------------------- G3
 def g3_precision(dev: torch.device, size: int, batch: int) -> dict[str, Any]:
+    seed_everything(0)
     phys = DarcyPhysics()
     h = 1.0 / (size - 1)
     x64 = _darcy_batch(batch, size, dev, torch.float64)
@@ -218,6 +220,7 @@ def g6_sampling(dev: torch.device, size: int, batch: int, steps: int) -> dict[st
 
 # ------------------------------------------------------------------------------------------------- G7
 def g7_determinism(dev: torch.device, size: int) -> dict[str, Any]:
+    seed_everything(0)
     model = DiT(size, 2, 2, hidden_size=32, depth=2, num_heads=4).to(dev)
     for p in model.parameters():
         if p.ndim > 1:

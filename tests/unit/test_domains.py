@@ -79,3 +79,10 @@ def test_newton_reports_failure(monkeypatch):
     ring = _random_ring(14, np.random.default_rng(0), 0.0, 1.0)
     with pytest.raises(ConvergenceError):
         newton_dirichlet(P, ring, 1 / 13, iters=2)
+
+
+def test_navier_stokes_range_covers_the_whole_sampler():
+    from squad1.generation.data import make_dataset
+
+    x, _ = make_dataset("navier_stokes", 400, 8, seed=0)  # raises if any sample leaves the registered ranges
+    assert x.abs().max() <= 1.0

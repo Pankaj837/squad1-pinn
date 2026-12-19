@@ -4,7 +4,8 @@
 
 One installable, tested Python package that replaces the scattered Squad 1 code (chemistry inverse, token encoder,
 generators, PCFM projection, cooling-plate POC, topology/lattice, PINN training) with a single set of **contracts**,
-**physics that is actually verified**, and a **hard-constraint projection** that provably lands on the physics manifold.
+**physics that is actually verified**, and a **hard-constraint projection** that drives the discrete physics residual to
+zero and reports, per design, whether it got there (residual RMS ≤ 1e-8 in float64, every channel in its registered range).
 
 ```
  chemistry ──┐                          boundary spec ──rasterize──► cond_field (B,Cc,H,W)
@@ -85,17 +86,18 @@ print(result.residual_rms_before, result.residual_rms_after, result.converged, r
 ```
 
 ## Guarantees enforced by tests
-* **Physics is not zero**: Darcy/Biot/all domains have analytic or manufactured-solution tests, gradient checks (autograd == finite difference) and negative controls (a wrong field must give a large residual).
-* **Projection is hard**: Gauss–Newton reaches residual ≲ 1e-9 where gradient descent stalls ~1e-3; results stay inside the registered channel ranges; rejected samples return **bit-identical input**.
+* **Physics is not zero**: every domain has a negative control (a wrong field must give a large residual). Darcy, Biot, Laplace, stress equilibrium and Navier–Stokes are tested against analytic or manufactured solutions; reaction–diffusion, diffusion–decay and thermal advection against numerically solved fields. Finite-difference gradient checks cover Darcy and the cooling plate.
+* **Projection is hard**: Gauss–Newton reaches residual ≲ 1e-9 where gradient descent stalls ~1e-3; `converged` also requires every channel inside its registered range; rejected samples return **bit-identical input**.
 * **Interfaces fail loudly**: NaN/Inf, wrong shapes, wrong channel counts, un-normalised values, mismatched `Dv`/`Cc`, unknown tokens, unsafe expressions — each raises a typed error (`squad1.errors`).
-* **Reproducible**: seeded everywhere, config hash + versions in every output JSON.
+* **Reproducible**: explicit seeds, config hash + versions in every output JSON.
 
 ## Known limitations (read before integrating)
 * The DiT here is a **reference implementation** with the project's constructor signature; swap in the team's trained DiT (see `docs/INTEGRATION.md`). Quality of *real* generated samples is untested.
 * PIRF / sCM-PINN have no formal definition in the project documents → not implemented under those names (`residual_weighted` is an explicit residual-feedback variant; see `docs/DECISIONS.md`).
 * Physics-inverse (Shrot) and the boundary parser (Data team) are **interfaces + validators**, not solvers.
 * Cooling-plate constants are illustrative (reduced-order model), not validated CFD.
-* Dense solves cap the differentiable cooling model at ≈ 5000 cells; matrix-free projection needs preconditioning for large grids (measure with G2).
+* Dense solves cap the differentiable cooling model at ≈ 5000 cells; matrix-free projection has no preconditioner, so on large grids (roughly 48×48 and up, depending on the permeability contrast) the inner CG solve can run out of iterations. Darcy designs then fall back to the exact flow solve (`metadata["fallback_solve"]`); other domains are returned unconverged.
+* Darcy projection handles one boundary problem per batch: constant pressure on the two `x` sides, no-flow `y` walls, no sources. Anything else raises `ConditioningError`.
 * Biology (Turing) and Maxwell domains are not included: no steady formulation is specified.
 
 See `docs/`: [`INTERFACES.md`](docs/INTERFACES.md) (contracts), [`INTEGRATION.md`](docs/INTEGRATION.md) (plug in real components),

@@ -73,8 +73,6 @@ def test_boundary_conditions_flow_from_spec_into_physics(toy):
     )
     assert darcy_bc_from_boundary(spec) == {"p_left": 0.8, "p_right": 0.2}
     assert darcy_bc_from_boundary(None) == {}
-    partial = BoundarySpec((BoundarySegment("x_min", "dirichlet", 0.8, 0.0, 0.5),))
-    assert darcy_bc_from_boundary(partial) == {}
     pkg = Squad1Pipeline(model, sched, config=E2EConfig(n=2, steps=6, seed=1)).run(boundary=spec)
     assert pkg.final.boundary == {"p_left": 0.8, "p_right": 0.2}
     p = pkg.final.to_physical().tensor[:, 1]
@@ -90,10 +88,40 @@ def test_rejection_path_keeps_input_and_flags(toy):
     assert json.loads(json.dumps(pkg.to_dict(), default=str))["accepted"] == [False, False]
 
 
-def test_quality_gate_reports_raw_residual(toy):
+def test_quality_gate_blocks_acceptance_only_when_set(toy):
     model, sched, _ = toy
     pkg = Squad1Pipeline(model, sched, config=E2EConfig(n=3, steps=6, max_residual_rms_gate=1e-12)).run()
     assert pkg.quality["ok"] == [False] * 3 and len(pkg.quality["residual_rms"]) == 3
+    assert pkg.result.all_converged and pkg.accepted == [False] * 3 == pkg.to_dict()["accepted"]
+    report_only = Squad1Pipeline(model, sched, config=E2EConfig(n=3, steps=6)).run()
+    assert report_only.accepted == [True] * 3
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        BoundarySpec((BoundarySegment("x_min", "dirichlet", 0.8, 0.0, 0.5),)),  # partial side
+        BoundarySpec((BoundarySegment("x_min", "neumann", 1.0),)),  # flux inlet
+        BoundarySpec((BoundarySegment("y_min", "neumann", 0.3),)),  # flow through a wall
+        BoundarySpec((BoundarySegment("y_max", "robin", (1.0, 0.0)),)),
+        BoundarySpec((BoundarySegment("x_min", "dirichlet", 2.0),)),  # outside the registered pressure range
+        BoundarySpec((BoundarySegment("x_min", "dirichlet", 1.0),), (SourceRegion(0.4, 0.6, 0.4, 0.6, 1.0),)),
+    ],
+)
+def test_boundaries_darcy_cannot_represent_are_errors(spec):
+    with pytest.raises(ConditioningError):
+        darcy_bc_from_boundary(spec)
+
+
+def test_batch_with_different_boundary_problems_is_an_error(toy):
+    model, sched, _ = toy
+    pipe = Squad1Pipeline(model, sched, config=E2EConfig(n=2, steps=3))
+    low = BoundarySpec((BoundarySegment("x_min", "dirichlet", 0.5),))
+    default = BoundarySpec((BoundarySegment("x_min", "dirichlet", 1.0),))
+    with pytest.raises(ConditioningError):
+        pipe.run(boundary=[default, low])
+    # an explicit 1.0 and the implicit default describe the same problem
+    assert pipe.run(boundary=[default, BoundarySpec(())]).final.batch_size == 2
 
 
 def test_other_projection_methods_via_config(toy):
@@ -112,8 +140,7 @@ BSPEC = BoundarySpec(
         BoundarySegment("x_min", "dirichlet", 1.0),
         BoundarySegment("x_max", "dirichlet", 0.0),
         BoundarySegment("y_min", "neumann", 0.0),
-    ),
-    (SourceRegion(0.4, 0.6, 0.4, 0.6, 1.0),),
+    )
 )
 ITEM = {
     "composition": {"E0": 0.6, "E3": 0.4},

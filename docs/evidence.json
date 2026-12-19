@@ -7,108 +7,108 @@
   "domain_library_residuals": {
     "diffusion_decay": {
       "data_residual_rms": 1.803963390587621e-08,
-      "noise_residual_rms": 0.1878194423301916
+      "noise_residual_rms": 0.18526799542891795
     },
     "laplace_heat": {
       "data_residual_rms": 0.00031308513734679995,
-      "noise_residual_rms": 1.1375478852098404
+      "noise_residual_rms": 1.119707548485532
     },
     "navier_stokes": {
       "data_residual_rms": 7.24349406624765e-05,
-      "noise_residual_rms": 0.17538483583798778
+      "noise_residual_rms": 0.1715956863492334
     },
     "reaction_diffusion": {
       "data_residual_rms": 7.807860741491833e-09,
-      "noise_residual_rms": 0.08011688898866122
+      "noise_residual_rms": 0.07718419937681589
     },
     "stress_equilibrium": {
       "data_residual_rms": 6.592526924593858e-05,
-      "noise_residual_rms": 0.014920490374644182
+      "noise_residual_rms": 0.014705914604545013
     },
     "thermal_advection": {
       "data_residual_rms": 7.777457644385553e-09,
-      "noise_residual_rms": 0.08284277056159799
+      "noise_residual_rms": 0.07957732399638297
     }
   },
   "projection_comparison_16x16": {
     "0.02": {
-      "loss_before": 0.009501053281672087,
+      "loss_before": 0.00950105328167209,
       "gradient": {
-        "loss_after": 3.5558634055615986e-07,
-        "rel_l2_to_truth_p": 0.004320447186019714,
-        "seconds": 0.5774570999783464
+        "loss_after": 3.5558634055614704e-07,
+        "rel_l2_to_truth_p": 0.004320447186019686,
+        "seconds": 1.1605597000016132
       },
       "residual_weighted": {
-        "loss_after": 1.1143439968548612e-06,
-        "rel_l2_to_truth_p": 0.004763033421684558,
-        "seconds": 0.5102251999778673
+        "loss_after": 1.114343996854992e-06,
+        "rel_l2_to_truth_p": 0.0047630334216844355,
+        "seconds": 1.1927072999969823
       },
       "gauss_newton": {
-        "loss_after": 1.031499518846357e-18,
-        "rel_l2_to_truth_p": 0.00020695090024753214,
-        "seconds": 0.07014039997011423
+        "loss_after": 9.251950617045577e-19,
+        "rel_l2_to_truth_p": 0.00020038638285769768,
+        "seconds": 1.082947000002605
       },
       "solve": {
-        "loss_after": 1.2894453201909585e-31,
+        "loss_after": 1.5316451157494038e-31,
         "rel_l2_to_truth_p": 0.0,
-        "seconds": 0.002273400023113936
+        "seconds": 0.005470700001751538
       }
     },
     "0.1": {
-      "loss_before": 0.22546037965094526,
+      "loss_before": 0.2254603796509453,
       "gradient": {
-        "loss_after": 9.148136440689231e-06,
-        "rel_l2_to_truth_p": 0.02074601556889943,
-        "seconds": 0.49719580000964925
+        "loss_after": 9.148136440689218e-06,
+        "rel_l2_to_truth_p": 0.020746015568899434,
+        "seconds": 1.1639247000020987
       },
       "residual_weighted": {
-        "loss_after": 3.33003579565485e-05,
-        "rel_l2_to_truth_p": 0.024377061575112685,
-        "seconds": 0.4978052999940701
+        "loss_after": 3.330035795654419e-05,
+        "rel_l2_to_truth_p": 0.024377061575112262,
+        "seconds": 1.076021300003049
       },
       "gauss_newton": {
-        "loss_after": 5.40163299886588e-23,
-        "rel_l2_to_truth_p": 0.000934422258136503,
-        "seconds": 0.07968999998411164
+        "loss_after": 1.4066748931514592e-24,
+        "rel_l2_to_truth_p": 0.0007926374174300528,
+        "seconds": 0.20376939999914612
       },
       "solve": {
-        "loss_after": 1.2894453201909585e-31,
+        "loss_after": 1.5316451157494038e-31,
         "rel_l2_to_truth_p": 0.0,
-        "seconds": 0.002183399978093803
+        "seconds": 0.0050619000030565076
       }
     },
     "0.3": {
       "loss_before": 2.1716370816618524,
       "gradient": {
-        "loss_after": 0.00010364839180658301,
-        "rel_l2_to_truth_p": 0.08222625789394926,
-        "seconds": 0.47789670003112406
+        "loss_after": 0.00010364839180658346,
+        "rel_l2_to_truth_p": 0.08222625789394933,
+        "seconds": 1.5923131000017747
       },
       "residual_weighted": {
-        "loss_after": 0.00030140118208236543,
-        "rel_l2_to_truth_p": 0.09252448714028527,
-        "seconds": 0.5303763999836519
+        "loss_after": 0.0003014011820823662,
+        "rel_l2_to_truth_p": 0.09252448714028534,
+        "seconds": 2.0036588000002666
       },
       "gauss_newton": {
-        "loss_after": 7.523927769884881e-26,
-        "rel_l2_to_truth_p": 0.00866431817666552,
-        "seconds": 0.16345599998021498
+        "loss_after": 1.4548362653083025e-25,
+        "rel_l2_to_truth_p": 0.0059445787170061964,
+        "seconds": 0.5853621999995084
       },
       "solve": {
-        "loss_after": 1.2894453201909585e-31,
+        "loss_after": 1.5316451157494038e-31,
         "rel_l2_to_truth_p": 0.0,
-        "seconds": 0.0017090999754145741
+        "seconds": 0.005377499997848645
       }
     }
   },
   "cooling_plate": {
-    "energy_balance_error_random_layouts_max": 3.765308065339922e-14,
+    "energy_balance_error_random_layouts_max": 1.1696859777051334e-13,
     "before": {
-      "max_temperature_C": 41.94136578052325,
-      "pressure_drop_kPa": 16.067871621741325,
+      "max_temperature_C": 41.94136578052233,
+      "pressure_drop_kPa": 16.067871621741403,
       "relative_weight": 0.8333333333333334,
-      "flow_residual": 4.963195846259447e-15,
-      "energy_balance_error": 9.761909799029427e-15,
+      "flow_residual": 6.445383922615405e-15,
+      "energy_balance_error": 5.177298589842393e-14,
       "temperature_ok": true,
       "pressure_drop_ok": false,
       "structure_ok": true,
@@ -119,11 +119,11 @@
       }
     },
     "after": {
-      "max_temperature_C": 37.3783001970233,
-      "pressure_drop_kPa": 4.760613827491557,
+      "max_temperature_C": 37.378300197022675,
+      "pressure_drop_kPa": 4.76061382749161,
       "relative_weight": 0.26388888888888884,
-      "flow_residual": 1.6539239741024083e-14,
-      "energy_balance_error": 5.456210298386091e-14,
+      "flow_residual": 1.5270161316116867e-14,
+      "energy_balance_error": 6.798472895752638e-15,
       "temperature_ok": true,
       "pressure_drop_ok": true,
       "structure_ok": true,
@@ -135,11 +135,11 @@
     },
     "same_area_different_layout": {
       "straight": {
-        "max_temperature_C": 36.34895800672228,
-        "pressure_drop_kPa": 8.04356514788169,
+        "max_temperature_C": 36.348958006722256,
+        "pressure_drop_kPa": 8.0435651478817,
         "relative_weight": 0.6666666666666667,
-        "flow_residual": 7.436214751717163e-15,
-        "energy_balance_error": 7.495752167111882e-15,
+        "flow_residual": 7.26765015308389e-15,
+        "energy_balance_error": 1.2028067430946973e-14,
         "temperature_ok": true,
         "pressure_drop_ok": true,
         "structure_ok": true,
@@ -150,11 +150,11 @@
         }
       },
       "shuffled_same_pixels": {
-        "max_temperature_C": 35.1031473269597,
-        "pressure_drop_kPa": 3405.79224997419,
+        "max_temperature_C": 35.10314732698861,
+        "pressure_drop_kPa": 3405.7922499733,
         "relative_weight": 0.6666666666666667,
-        "flow_residual": 3.6892700079215e-15,
-        "energy_balance_error": 4.434173206391278e-12,
+        "flow_residual": 3.931009222920878e-15,
+        "energy_balance_error": 5.444530870590824e-12,
         "temperature_ok": true,
         "pressure_drop_ok": false,
         "structure_ok": true,
@@ -184,8 +184,13 @@
     },
     "cantilever_vs_timoshenko_beam_ratio": 0.9925983595282851
   },
+  "pinn": {
+    "heat1d_rel_l2_vs_exact": 0.0010086336405947804,
+    "seconds": 132.23251359999995,
+    "note": "rel-L2 0.970 for the original framework is quoted from its audit; this script does not measure it"
+  },
   "environment": {
-    "torch": "2.12.1+cpu",
-    "numpy": "2.4.4"
+    "torch": "2.15.0+cpu",
+    "numpy": "2.5.4"
   }
 }

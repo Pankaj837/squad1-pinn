@@ -193,3 +193,14 @@ def test_poisson_with_fourier_features_low_error():
     )
     r = train(Poisson2D(), cfg=cfg, fourier_features=8, fourier_scale=1.0)
     assert r.rel_l2 < 0.06, f"rel L2 {r.rel_l2:.3f}"
+
+
+# ------------------------------------------------------------------- rule compiler: no huge integers
+@pytest.mark.parametrize("bomb", ["9**9**9**9", "cost + 10**10**10", "1" + "0" * 400])
+def test_huge_constants_fail_fast_instead_of_hanging(bomb):
+    with pytest.raises(UnsafeExpressionError):
+        compile_rule(bomb, V)(**({"cost": 1.0} if "cost" in bomb else {}))
+
+
+def test_integer_constants_still_work():
+    assert torch.isclose(compile_rule("2**3 + cost**2", V)(cost=3.0), torch.tensor(17.0))

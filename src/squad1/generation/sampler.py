@@ -46,9 +46,8 @@ def sample(
         raise ContractError("cfg_scale > 0 requires cond_vec and a model built with cond_dim > 0")
     if physics_scale > 0 and (physics is None or normalizer is None or h is None):
         raise ContractError("physics_scale > 0 requires physics, normalizer and h")
-    gen = torch.Generator(device="cpu")
-    if seed is not None:
-        gen.manual_seed(seed)
+    # without a seed, draw one from the global RNG: a bare Generator() always starts from the same default seed
+    gen = torch.Generator(device="cpu").manual_seed(int(torch.randint(2**62, (1,))) if seed is None else seed)
     was_training = model.training
     model.eval()
     x = torch.randn(n, model.in_channels, model.img_size, model.img_size, generator=gen).to(dev)

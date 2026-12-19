@@ -127,3 +127,11 @@ def test_invalid_inputs_rejected_before_work():
 def test_gn_config_defaults_are_sane():
     c = GaussNewtonConfig()
     assert c.max_iters >= 5 and c.tol <= 1e-8 and c.damping > 0
+
+
+def test_pinned_out_of_range_channel_is_kept_and_flagged():
+    x0, _ = imperfect(B=1)
+    x0[:, 0] *= 1000.0  # far above the registered k range
+    x, info = get_projector("gauss_newton", fixed_channels=(0,)).project(x0, DarcyPhysics(), h)
+    assert torch.equal(x[:, 0], x0[:, 0])
+    assert not info["in_range"].any() and not info["converged"].any()

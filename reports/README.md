@@ -1,7 +1,7 @@
 # `reports/` — verification run output
 
 Generated artefacts, not hand-written. Produced by `scripts/verify_end_to_end.py`, which runs the real
-`squad1` code (not a mock) against the files in `data/`:
+`squad1` code (not a mock) against the **synthetic** files in `data/`:
 
 * `phase3_verification.md` — human-readable run log (one section per pipeline step, PASS/FAIL, timing, output)
 * `phase3_verification.json` — the same data, machine-readable
