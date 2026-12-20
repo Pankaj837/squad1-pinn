@@ -159,7 +159,7 @@ def pinn() -> dict:
     return {
         "heat1d_rel_l2_vs_exact": r.rel_l2,
         "seconds": r.seconds,
-        "note": "original framework path on the same problem: rel-L2 0.970 with 'PASSED VALIDATION'",
+        "note": "rel-L2 0.970 for the original framework is quoted from its audit; this script does not measure it",
     }
 
 
@@ -168,6 +168,7 @@ def main() -> None:
     ap.add_argument("--skip-pinn", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "docs" / "evidence.json"))
     a = ap.parse_args()
+    torch.manual_seed(0)  # the noise fields and random layouts below are then repeatable
     ev = {
         "darcy_analytic": darcy_analytic(),
         "domain_library_residuals": domains(),

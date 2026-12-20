@@ -46,7 +46,8 @@ class E2EConfig:
     max_correction_rms: float | None = None
     projector_config: dict[str, Any] = field(default_factory=dict)
     seed: int = 0
-    max_residual_rms_gate: float | None = None  # quality gate on the *raw* generator output; None = report only
+    # quality gate on the *raw* generator output: samples that fail it are not accepted; None = report only
+    max_residual_rms_gate: float | None = None
 
 
 @dataclass
@@ -62,6 +63,14 @@ class DesignPackage:
     def final(self) -> CandidateDesign:
         return self.result.projected
 
+    @property
+    def accepted(self) -> list[bool]:
+        """Converged, not rejected and, when ``max_residual_rms_gate`` is set, past the raw quality gate."""
+        n = self.final.batch_size
+        gate = self.quality["ok"] if self.config.max_residual_rms_gate is not None else [True] * n
+        ok = (self.result.converged & ~self.result.rejected).tolist()
+        return [bool(a and g) for a, g in zip(ok, gate)]
+
     def to_dict(self) -> dict[str, Any]:
         r = self.result.to_dict()
         return {
@@ -75,7 +84,7 @@ class DesignPackage:
             "config": asdict(self.config),
             "quality_gate_raw": self.quality,
             "projection": r,
-            "accepted": [bool(c and not rj) for c, rj in zip(r["converged"], r["rejected"])],
+            "accepted": self.accepted,
             "cond_spec": None if self.cond_spec is None else self.cond_spec.to_dict(),
             "provenance": self.provenance,
         }
@@ -90,17 +99,43 @@ class DesignPackage:
 
 
 def darcy_bc_from_boundary(spec: BoundarySpec | None) -> dict[str, float]:
-    """Extract ``p_left`` / ``p_right`` from full-side Dirichlet segments on ``x_min`` / ``x_max`` (defaults 1 / 0)."""
+    """Extract ``p_left`` / ``p_right`` from full-side Dirichlet segments on ``x_min`` / ``x_max`` (defaults 1 / 0).
+
+    The Darcy evaluator solves exactly one problem: constant pressure on the two ``x`` sides, no flow through the ``y``
+    sides, no sources. Anything else raises :class:`ConditioningError`: projecting onto a different problem than the
+    requested one and reporting success would be worse than stopping.
+    """
     bc: dict[str, float] = {}
     if spec is None:
         return bc
+    if any(src.value != 0 for src in spec.sources):
+        raise ConditioningError("Darcy physics has no source term: source regions cannot be projected")
+    p = next(c for c in get_domain("darcy").channels if c.name == "p")
     for seg in spec.segments:
-        if seg.kind == "dirichlet" and seg.start == 0.0 and seg.end == 1.0:
-            if seg.side == "x_min":
-                bc["p_left"] = float(seg.value)  # type: ignore[arg-type]
-            elif seg.side == "x_max":
-                bc["p_right"] = float(seg.value)  # type: ignore[arg-type]
+        value = float(seg.value[0] if isinstance(seg.value, tuple) else seg.value)
+        if seg.side in ("y_min", "y_max"):
+            if seg.kind == "neumann" and value == 0.0:
+                continue  # no-flow wall: what the physics already enforces
+            raise ConditioningError(f"Darcy physics has no-flow walls on {seg.side}; got {seg.kind} = {seg.value}")
+        if seg.kind != "dirichlet" or seg.start != 0.0 or seg.end != 1.0:
+            raise ConditioningError(
+                f"Darcy physics needs a full-side Dirichlet pressure on {seg.side}; "
+                f"got {seg.kind} on [{seg.start}, {seg.end}]"
+            )
+        if not p.lo <= value <= p.hi:
+            raise ConditioningError(f"pressure {value} on {seg.side} is outside the registered range [{p.lo}, {p.hi}]")
+        bc["p_left" if seg.side == "x_min" else "p_right"] = value
     return bc
+
+
+def _shared_darcy_bc(boundary: BoundarySpec | Sequence[BoundarySpec] | None) -> dict[str, float]:
+    """The one Darcy boundary problem shared by a batch; a batch that mixes problems is an error."""
+    if boundary is None or isinstance(boundary, BoundarySpec):
+        return darcy_bc_from_boundary(boundary)
+    bcs = [{"p_left": 1.0, "p_right": 0.0, **darcy_bc_from_boundary(b)} for b in boundary]  # physics_for defaults
+    if any(bc != bcs[0] for bc in bcs):
+        raise ConditioningError("all boundaries in a batch must share p_left / p_right: run one batch per problem")
+    return bcs[0] if bcs else {}
 
 
 class Squad1Pipeline:
@@ -156,8 +191,7 @@ class Squad1Pipeline:
             cond_field = cond_field_batch(boundary, model.img_size, n if isinstance(boundary, BoundarySpec) else None)
             if cond_field.shape[0] != n:
                 raise ConditioningError(f"boundary batch {cond_field.shape[0]} != n {n}")
-        first = boundary if isinstance(boundary, BoundarySpec) else (boundary[0] if boundary else None)
-        bc_meta = darcy_bc_from_boundary(first) if cfg.domain in ("darcy", "cooling_plate", "darcy_biot") else {}
+        bc_meta = _shared_darcy_bc(boundary) if cfg.domain in ("darcy", "cooling_plate", "darcy_biot") else {}
         h = 1.0 / (model.img_size - 1)
         spec = get_domain(cfg.domain)
         physics = physics_for(

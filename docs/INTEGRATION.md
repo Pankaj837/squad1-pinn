@@ -22,7 +22,10 @@ spec = CondSpec(ELEMENTS_30, INFERRED_NAMES, INFERRED_UNITS, TARGET_NAMES, TARGE
 cond_vec = spec.encode(best.composition, inferred_params.as_dict(), targets)
 ```
 * Thermodynamic checks (formation energy, hull distance, charge neutrality) are **not** computed: pass `extra_checks=fn(comp, pred) -> {name: bool}`.
-* Refuse to condition on unreliable results: gate on `best.target_satisfied and best.surrogate_reliable`.
+* Gate on `best.target_satisfied and best.surrogate_reliable`, but do not read that as proof. `target_satisfied` compares the
+  *surrogate's prediction* with a tolerance of 0.10 dataset std, while `surrogate_reliable` allows the surrogate an error of up
+  to 0.35 std. On the synthetic data the surrogate's error is 0.27–0.34 std, so a design can pass both flags and still miss its
+  target (the fourth case in `reports/phase3_verification.md` does). Tighten `max_oob_std` or confirm candidates independently.
 
 ## 2. Physics inverse → `InferredParameters` (Shrot)
 
@@ -32,7 +35,8 @@ Implement `ParameterProvider.infer(problem) -> InferredParameters` with **fixed 
 ## 3. Boundary parser → `cond_field` (Data team)
 
 Emit a `BoundarySpec` (segments + optional source regions). `cond_field_batch(spec, H, batch)` produces the `(B, 8, H, W)` tensor;
-`darcy_bc_from_boundary(spec)` forwards `p_left`/`p_right` to the physics. If the parser needs more than Dirichlet/Neumann/Robin/source
+`darcy_bc_from_boundary(spec)` forwards `p_left`/`p_right` to the physics and raises `ConditioningError` for anything Darcy cannot
+represent (partial sides, fluxes, Robin, sources, pressures outside the registered range). All samples in a batch must share them. If the parser needs more than Dirichlet/Neumann/Robin/source
 channels, extend `COND_FIELD_CHANNELS` (and the DiT's `field_channels`) — the pipeline checks the count.
 
 ## 4. Generator (Pankaj / Navneet)

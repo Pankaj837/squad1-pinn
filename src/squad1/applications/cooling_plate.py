@@ -260,8 +260,8 @@ def optimize_layout(
     for _ in range(cfg.steps):
         r = plate.solve(k_of(z), h)
         struct_lim = P.min_solid_fraction * (1 + cfg.margin)
-        # linear (not squared): a squared hinge has vanishing gradient right at the boundary, which stalls
-        # Adam just short of the limit; the linear form keeps pushing until the constraint is actually met.
+        # Temperature and pressure use squared hinges with limits tightened by `margin`, so the real limits are met even
+        # though the gradient fades near the tightened ones. The structure term is linear to keep pushing at its limit.
         loss = (
             cfg.w_temp * torch.relu(r["smooth_max_temperature_C"] - t_lim).pow(2) / (P.t_target_c - P.t_in_c) ** 2
             + cfg.w_dp * torch.relu(r["pressure_drop_kPa"] - dp_lim).pow(2) / P.dp_target_kpa**2
@@ -276,7 +276,7 @@ def optimize_layout(
     m1 = norm.to_model(torch.stack([k1, torch.zeros_like(k1)], 1))[:, 0]
     m0f = norm.to_model(torch.stack([k0, torch.zeros_like(k0)], 1))[:, 0]
     corr = (m1 - m0f).flatten(1).pow(2).mean(dim=1).sqrt()
-    rejected = torch.zeros(k0.shape[0], dtype=torch.bool)
+    rejected = torch.zeros(k0.shape[0], dtype=torch.bool, device=k0.device)
     reasons: list[str | None] = [None] * k0.shape[0]
     if cfg.max_correction_rms is not None:
         rejected = corr > cfg.max_correction_rms

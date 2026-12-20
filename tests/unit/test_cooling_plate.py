@@ -208,3 +208,11 @@ def test_solver_input_guards():
         pl.solve(bad, h)
     with pytest.raises(ContractError):
         pl.solve(torch.ones(1, 80, 80), 1 / 79)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
+def test_optimize_layout_runs_on_cuda_with_default_config():
+    k = layout(2, 3)
+    cand = CandidateDesign("cooling_plate", torch.stack([k, torch.zeros_like(k)], 1).cuda(), "physical", h)
+    out, info = optimize_layout(CoolingPlate(), cand, LayoutConfig(steps=2))
+    assert out.tensor.is_cuda and info["rejected"] == [False]

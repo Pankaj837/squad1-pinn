@@ -254,3 +254,12 @@ def test_checkpoint_roundtrip_is_exact_and_safe(tmp_path):
     torch.save({"format": "other"}, tmp_path / "bad.pt")
     with pytest.raises(ContractError):
         load_generator(tmp_path / "bad.pt")
+
+
+def test_unseeded_sampling_differs_between_calls_but_follows_the_global_seed():
+    s, m = DiffusionScheduler(50), make_dit()
+    torch.manual_seed(5)
+    a, b = sample(m, s, 2, steps=3), sample(m, s, 2, steps=3)
+    torch.manual_seed(5)
+    again = sample(m, s, 2, steps=3)
+    assert not torch.equal(a, b) and torch.equal(a, again)
