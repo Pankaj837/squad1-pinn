@@ -118,7 +118,10 @@ def g2_projection(dev: torch.device, size: int, batch: int) -> dict[str, Any]:
                     "loss_after_max": float(info["loss_after"].max()),
                     "iterations": info.get("iterations"),
                     "peak_mb": _peak_mb(dev),
-                    "status": "ok",
+                    "converged": int(info["converged"].sum()),
+                    "status": "cg_unconverged"
+                    if bool(torch.as_tensor(info.get("cg_unconverged", False)).any())
+                    else "ok",
                 }
             )
         except Exception as exc:

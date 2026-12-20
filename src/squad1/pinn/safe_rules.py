@@ -12,6 +12,7 @@ Use this for rule strings that may originate from an LLM or a user, e.g.
 from __future__ import annotations
 
 import ast
+import math
 from collections.abc import Callable, Collection
 
 import torch
@@ -46,6 +47,8 @@ def _check(node: ast.AST, allowed: Collection[str], used: set[str]) -> None:
             node.value = float(node.value)
         except OverflowError as exc:
             raise UnsafeExpressionError("numeric constant is too large") from exc
+        if not math.isfinite(node.value):
+            raise UnsafeExpressionError("numeric constant is too large")
         return None
     if isinstance(node, ast.Name):
         if node.id not in allowed:
@@ -91,8 +94,10 @@ def compile_rule(expression: str, allowed_variables: Collection[str]) -> Callabl
             env[name] = lambda *a, _f=f: _f(*[torch.as_tensor(x, dtype=torch.float32) for x in a])
         try:
             out = eval(code, {"__builtins__": {}}, env)
-        except OverflowError as exc:
-            raise UnsafeExpressionError("numeric overflow in expression") from exc
+        except (OverflowError, ZeroDivisionError) as exc:
+            raise UnsafeExpressionError(f"invalid arithmetic in expression: {exc}") from exc
+        if isinstance(out, complex) or (isinstance(out, torch.Tensor) and out.is_complex()):
+            raise UnsafeExpressionError("expression has a complex value (fractional power of a negative number)")
         return torch.as_tensor(out, dtype=torch.float32).mean()
 
     return fn

@@ -98,38 +98,36 @@ class PCFMPipeline:
         used = [False] * x.shape[0]
         if not self.fallback_solve:
             return used
-        todo = ~info["converged"] & ~info["rejected"]
-        if not bool(todo.any()):
-            return used
-        try:
-            dep = physics.solve_dependent(x0, h)
-        except Exception:
-            return used
-        if dep is None:
-            return used
-        dep = dep.to(x.dtype)
-        with torch.no_grad():
-            loss = physics.loss(dep, h)
-            corr = rms_correction(dep, x0)
-            in_range = in_registered_range(dep, physics)
-        cap = self.projector.config.max_correction_rms
-        tol = self.projector.config.tol
-        ok = todo & torch.isfinite(loss) & (loss.sqrt() <= tol) & (loss < info["loss_after"]) & in_range
-        for b in range(x.shape[0]):
-            if not bool(ok[b]):
+        cap, tol = self.projector.config.max_correction_rms, self.projector.config.tol
+        # one sample at a time: the dense solve is large, and one singular sample must not cost the others their rescue
+        for b in torch.nonzero(~info["converged"] & ~info["rejected"]).flatten().tolist():
+            x0b = x0[b : b + 1]
+            try:
+                dep = physics.solve_dependent(physics.clamp_feasible(x0b), h)  # solve for an admissible k
+            except Exception:
+                continue
+            if dep is None:
+                return used
+            dep = dep.to(x.dtype)
+            with torch.no_grad():
+                loss = physics.loss(dep, h)[0]
+                corr = rms_correction(dep, x0b)[0]
+            solved = bool(torch.isfinite(loss)) and bool(loss.sqrt() <= tol) and bool(loss < info["loss_after"][b])
+            if not (solved and bool(in_registered_range(dep, physics)[0])):
                 continue
             used[b] = True
-            x[b] = dep[b]
-            info["loss_after"][b] = loss[b]
-            info["correction"][b] = corr[b]
-            info["in_range"][b] = True
-            if cap is not None and float(corr[b]) > cap:
+            if cap is not None and float(corr) > cap:
                 info["rejected"][b] = True
                 info["reject_reason"][b] = "excessive_correction"
                 x[b] = x0[b]
                 info["loss_after"][b] = info["loss_before"][b]
                 info["correction"][b] = 0.0
+                info["in_range"][b] = in_registered_range(x0b, physics)[0]
             else:
+                x[b] = dep[0]
+                info["loss_after"][b] = loss
+                info["correction"][b] = corr
+                info["in_range"][b] = True
                 info["converged"][b] = True
         return used
 
@@ -139,7 +137,8 @@ class PCFMPipeline:
         t0 = time.perf_counter()
         in_dtype = candidate.tensor.dtype
         inner = self.physics or physics_for(candidate)
-        inner.check(candidate.to_physical().tensor)  # e.g. k <= 0: the log-scaled model space would hide it
+        if candidate.representation == "physical":
+            inner.check(candidate.tensor)  # e.g. k <= 0: the log-scaled model space would hide it
         physics = ModelSpacePhysics(inner)
         x0 = candidate.to_model().tensor.to(self.compute_dtype)
         x, info = self.projector.project(x0, physics, candidate.h, rms_correction)
@@ -168,7 +167,8 @@ class PCFMPipeline:
             method=info["method"],
             runtime_s=time.perf_counter() - t0,
             metadata={
-                **{k: v for k, v in info.items() if k in ("linear_solver", "cg_unconverged")},
+                **{k: v for k, v in info.items() if k == "linear_solver"},
+                **({"cg_unconverged": info["cg_unconverged"].tolist()} if "cg_unconverged" in info else {}),
                 "fallback_solve": fallback,
                 "in_range": info["in_range"].tolist(),
             },

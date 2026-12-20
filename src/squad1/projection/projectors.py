@@ -156,7 +156,7 @@ class GaussNewtonProjector(Projector):
         h: float,
         mask: torch.Tensor,
         lam: torch.Tensor,
-    ) -> tuple[torch.Tensor, bool]:
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         B = x.shape[0]
         shape = x.shape[1:]
 
@@ -175,7 +175,7 @@ class GaussNewtonProjector(Projector):
         else:
             A = J.transpose(1, 2) @ J
             dx = -_damped_solve(A, J.transpose(1, 2) @ c.unsqueeze(-1), lam).squeeze(-1)
-        return (dx * finite.unsqueeze(1)).reshape(x.shape), True
+        return (dx * finite.unsqueeze(1)).reshape(x.shape), torch.ones(B, dtype=torch.bool, device=x.device)
 
     def _direction_cg(
         self,
@@ -185,11 +185,11 @@ class GaussNewtonProjector(Projector):
         h: float,
         mask: torch.Tensor,
         lam: torch.Tensor,
-    ) -> tuple[torch.Tensor, bool]:
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         """Matrix-free minimum-norm step: solve ``(J J^T + lam I) y = c`` by CG, ``dx = -J^T y``.
 
-        The flag is False when CG ran out of iterations. The step is then inexact but still usable: the line search
-        only accepts it where it lowers the residual.
+        The ``(B,)`` flag is False for samples whose CG ran out of iterations. Their step is inexact but still usable:
+        the line search only accepts it where it lowers the residual.
         """
         cfg = self.config
         vjp_fn = torch.func.vjp(lambda z: physics.constraint_vector(z, h), x)[1]
@@ -207,16 +207,17 @@ class GaussNewtonProjector(Projector):
         d = r.clone()
         rs = (r * r).sum(dim=1)
         bn = c.norm(dim=1).clamp_min(1e-300)
-        solved = False
+        solved = rs.sqrt() / bn < cfg.cg_tol
         for _ in range(cfg.cg_max_iter):
+            if bool(solved.all()):
+                break
             Ad = jj(d)
             alpha = rs / (d * Ad).sum(dim=1).clamp_min(1e-300)
+            alpha = torch.where(solved, torch.zeros_like(alpha), alpha)  # finished samples wait for the others
             y = y + alpha[:, None] * d
             r = r - alpha[:, None] * Ad
             rs_new = (r * r).sum(dim=1)
-            if bool((rs_new.sqrt() / bn < cfg.cg_tol).all()):
-                solved = True
-                break
+            solved = solved | (rs_new.sqrt() / bn < cfg.cg_tol)
             d = r + (rs_new / rs.clamp_min(1e-300))[:, None] * d
             rs = rs_new
         return -jt(y), solved
@@ -240,34 +241,39 @@ class GaussNewtonProjector(Projector):
         if solver not in ("dense", "cg"):
             raise PhysicsError(f"linear_solver must be 'dense', 'cg' or 'auto', got {cfg.linear_solver!r}")
         iters = 0
-        cg_unconverged = False
+        cg_unconverged = torch.zeros(B, dtype=torch.bool, device=x.device)
+        stalled = cg_unconverged.clone()  # inexact steps no longer pay off: left to the pipeline's fallback
         lam = torch.full((B,), cfg.damping, dtype=x.dtype, device=x.device)
         for it in range(cfg.max_iters):
             with torch.no_grad():
                 c = physics.constraint_vector(x, h)
             loss = c.pow(2).mean(dim=1)
-            active = loss.sqrt() > cfg.tol
+            active = (loss.sqrt() > cfg.tol) & ~stalled
             if not bool(active.any()):
                 break
             direction = self._direction_dense if solver == "dense" else self._direction_cg
             lo, hi = physics.bounds(x)
             span = (hi - lo).reshape(B, -1)
             mask = base_mask
+            dx = torch.zeros_like(x)
+            todo = ~stalled
+            inexact = torch.zeros_like(stalled)
             for _ in range(
                 cfg.active_set_rounds + 1
             ):  # projected GN: freeze variables the step would push through a bound
-                dx, solved = direction(x, c, physics, h, mask, lam)
-                if not solved:
-                    break
+                step, solved = direction(x, c * todo[:, None], physics, h, mask, lam)
+                dx = torch.where(todo.view(B, 1, 1, 1), step, dx)
+                inexact = inexact | (todo & ~solved)
                 flat_dx, flat_x = dx.reshape(B, -1), x.reshape(B, -1)
                 at_lo, at_hi = (
                     (flat_x - lo.reshape(B, -1)) <= 1e-9 * span,
                     (hi.reshape(B, -1) - flat_x) <= 1e-9 * span,
                 )
-                hit = ((at_lo & (flat_dx < 0)) | (at_hi & (flat_dx > 0))) & (mask > 0)
+                hit = ((at_lo & (flat_dx < 0)) | (at_hi & (flat_dx > 0))) & (mask > 0) & (todo & solved)[:, None]
                 if not bool(hit.any()):
                     break
                 mask = mask * (~hit).to(mask.dtype)
+                todo = hit.any(dim=1)  # only these samples need a new direction
             best_x, best_loss = x, loss
             for a in cfg.line_search:
                 with torch.no_grad():
@@ -281,9 +287,9 @@ class GaussNewtonProjector(Projector):
             lam = torch.where(improved, (lam * 0.1).clamp_min(cfg.damping), (lam * 100).clamp(1e-8, cfg.max_damping))
             x = best_x
             iters = it + 1
-            if not solved:  # larger systems only get harder: stop here and leave the rest to the pipeline's fallback
-                cg_unconverged = True
-                break
+            cg_unconverged = cg_unconverged | (inexact & active)
+            # an inexact step costs a full CG budget: keep going only while it cuts the residual RMS at least 10x
+            stalled = stalled | (inexact & active & (best_loss > 0.01 * loss))
             if not bool(improved.any()) and bool((lam[active] >= cfg.max_damping).all()):
                 break
         return x, {"iterations": iters, "linear_solver": solver, "cg_unconverged": cg_unconverged}
@@ -358,7 +364,8 @@ class GradientProjector(Projector):
                 new_loss = loss.detach().clone()
                 t = step.clone()
                 for _ in range(cfg.max_backtracks):
-                    cand = physics.clamp_feasible(x + t.view(-1, 1, 1, 1) * direction)
+                    moved = physics.clamp_feasible(x + t.view(-1, 1, 1, 1) * direction)
+                    cand = torch.where(keep > 0, moved, x0)  # pinned channels are not clamped either
                     lc = self._weighted_loss(physics, cand, h, w)
                     ok = (lc <= loss - cfg.armijo * t * gn) & ~accepted & torch.isfinite(lc)
                     new_x = torch.where(ok.view(-1, 1, 1, 1), cand, new_x)

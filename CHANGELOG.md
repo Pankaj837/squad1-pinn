@@ -6,9 +6,11 @@
 * `converged` / `accepted` could be true for designs outside their registered ranges. Both now require in-range channels, Gauss–Newton starts from the clamped candidate, and the exact-solve fallback is range-checked.
 * A batch with different boundary specs was projected onto the first spec's pressures, and boundaries Darcy cannot represent were ignored. Both raise `ConditioningError`.
 * `max_residual_rms_gate` did not affect `accepted`.
-* Running out of CG iterations raised `ConvergenceError` and aborted the batch before the fallback could run (seen at 48×48). The sample is now flagged and handed to the fallback.
+* Running out of CG iterations raised `ConvergenceError` and aborted the batch before the fallback could run (seen at 48×48). Each sample is now flagged on its own (`metadata["cg_unconverged"]`), keeps its usable steps, and is handed to the fallback if needed; the rest of the batch is unaffected.
+* The exact-solve fallback solved the whole batch at once, for the unclamped permeability. It now solves one sample at a time for the in-range permeability.
+* `gradient` and `residual_weighted` clamped pinned channels.
 * Non-positive permeability was hidden by the log-scaled model space; it raises `PhysicsError`.
-* `compile_rule("9**9**9**9", ...)` hung; it raises `UnsafeExpressionError`.
+* `compile_rule("9**9**9**9", ...)` hung; it raises `UnsafeExpressionError`, as do infinite constants, division by zero and complex results.
 * `sample(seed=None)` returned the same batch every time; it now follows the global RNG.
 * Navier–Stokes data generation failed on about 2 % of samples (pressure below the registered range; now −4.5).
 * `optimize_layout` mixed CPU and GPU tensors with its default config.

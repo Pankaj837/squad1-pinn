@@ -204,3 +204,9 @@ def test_huge_constants_fail_fast_instead_of_hanging(bomb):
 
 def test_integer_constants_still_work():
     assert torch.isclose(compile_rule("2**3 + cost**2", V)(cost=3.0), torch.tensor(17.0))
+
+
+@pytest.mark.parametrize("bad", ["1e400", "1/0", "(0-8)**0.5", "(0-8)**0.5 * cost"])
+def test_non_finite_and_complex_arithmetic_is_refused(bad):
+    with pytest.raises(UnsafeExpressionError):
+        compile_rule(bad, V)(**({"cost": 1.0} if "cost" in bad else {}))

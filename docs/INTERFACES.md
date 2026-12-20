@@ -43,7 +43,9 @@ ProjectionResult(projected: CandidateDesign,          # SAME representation and 
 * `converged[i]` ⇒ physics residual RMS ≤ `tol` (default `1e-8`, scaled units) **and** every channel inside its registered
   range (`metadata["in_range"]`). Both are measured on the float64 result; casting back to a float32 input dtype leaves a
   residual of up to ~1e-6 in the returned tensor.
-* Downstream code must treat `converged == False and rejected == False` as "improved but not on the manifold".
+* Downstream code must treat `converged == False and rejected == False` as "not on the manifold". The residual is normally
+  lower than before, but it can be higher when the input was outside the registered ranges and had to be clamped.
+* `metadata["cg_unconverged"]` (per sample) marks designs whose inner CG solve ran out of iterations at least once.
 
 ## 3. Conditioning vector (`CondSpec`)
 

@@ -215,7 +215,53 @@ def test_cg_failure_does_not_abort_the_batch():
     c = darcy_candidate("model", noise=0.3)
     starved = {"linear_solver": "cg", "cg_max_iter": 3}
     r = PCFMPipeline(fallback_solve=False, **starved).project(c)
-    assert r.metadata["cg_unconverged"] is True and not r.converged.any()
+    assert r.metadata["cg_unconverged"] == [True, True] and not r.converged.any()
     assert (r.loss_after <= r.loss_before).all()
     rescued = PCFMPipeline(**starved).project(c)
     assert rescued.converged.all() and rescued.metadata["fallback_solve"] == [True, True]
+
+
+def test_a_hard_sample_does_not_stop_its_batch_mates():
+    H = 10
+    h = 1 / (H - 1)
+    g = torch.Generator().manual_seed(0)
+    easy = torch.ones(1, H, H, dtype=torch.float64)
+    hard = torch.where(torch.rand(1, H, H, generator=g) < 0.5, 0.02, 50.0).double()  # needs far more CG iterations
+    k = torch.cat([easy, hard])
+    p = (solve_pressure(k, h) + 0.02 * torch.randn(2, H, H, generator=g, dtype=torch.float64)).clamp(0, 1)
+    batch = CandidateDesign("darcy", torch.stack([k, p], 1), "physical", h)
+    pipe = PCFMPipeline(linear_solver="cg", cg_max_iter=200, fallback_solve=False)
+    r = pipe.project(batch)
+    assert r.metadata["cg_unconverged"] == [False, True]
+    assert r.converged.tolist() == [True, False] and r.loss_after[1] < r.loss_before[1]
+    alone = pipe.project(batch.replace(tensor=batch.tensor[:1]))
+    assert torch.allclose(r.projected.tensor[0], alone.projected.tensor[0], atol=1e-6)
+    # with a larger budget the inexact steps of the hard sample still converge
+    assert PCFMPipeline(linear_solver="cg", cg_max_iter=300, fallback_solve=False).project(batch).converged.all()
+
+
+def test_fallback_rescues_a_candidate_with_out_of_range_permeability():
+    c = darcy_candidate("physical", B=1, noise=0.3)
+    t = c.tensor.clone()
+    t[0, 0, 5, 5] = 101.0  # registered maximum is 100
+    r = PCFMPipeline(max_iters=1).project(c.replace(tensor=t))
+    assert r.converged.all() and r.metadata["fallback_solve"] == [True] and r.metadata["in_range"] == [True]
+    assert r.projected.tensor[0, 0].max() <= 100.0 * (1 + 1e-5)
+
+
+def test_in_range_describes_the_returned_tensor_after_a_fallback_rejection():
+    c = darcy_candidate("physical", B=1, noise=0.5)
+    assert c.tensor[:, 1].max() > 1.0 or c.tensor[:, 1].min() < 0.0  # the raw pressure is out of range
+    first = PCFMPipeline(max_iters=1, fallback_solve=False).project(c).correction_rms.item()
+    second = PCFMPipeline(max_iters=1).project(c).correction_rms.item()
+    assert first < second
+    r = PCFMPipeline(max_iters=1, max_correction_rms=(first + second) / 2).project(c)
+    assert r.rejected.all() and torch.equal(r.projected.tensor, c.tensor)
+    assert r.metadata["in_range"] == [False]
+
+
+def test_wild_model_space_values_do_not_abort_the_batch():
+    t = darcy_candidate("model").tensor.clone()
+    t[0, 0, 3, 3] = 25.0  # exp() of this overflows float32
+    r = PCFMPipeline().project(CandidateDesign("darcy", t, "model", 1 / 13))
+    assert torch.isfinite(r.projected.tensor).all() and bool(r.converged[1])
