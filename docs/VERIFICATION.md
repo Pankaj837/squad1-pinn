@@ -1,7 +1,7 @@
 # Verification summary (final gate, reproducible)
 
 Evidence environment: Python 3.12, torch 2.15 CPU, Windows. CI runs the checks below on Linux with Python 3.10–3.13 on every
-push. Not yet run on a GPU (see `DECISIONS.md` D-19).
+push. The tests and `squad1 gpu-suite` also ran on a laptop GPU (see "GPU run" below).
 
 ```bash
 pip install -e ".[dev]"
@@ -9,7 +9,7 @@ squad1 selftest                     # 6/6 PASS
 ruff format --check src tests       # 65 files already formatted
 ruff check src tests                # All checks passed!
 mypy                                 # Success: no issues found in 47 source files
-python -m pytest --cov=squad1       # 279 tests (one needs a GPU), coverage ≥ 85% required
+python -m pytest --cov=squad1       # 282 tests (one needs a GPU), coverage ≥ 85% required
 ```
 
 ## Headline evidence (regenerate with `python scripts/collect_evidence.py`, raw numbers in `docs/evidence.json`)
@@ -61,7 +61,35 @@ not measure that change. Timings are in `evidence.json` and depend on machine lo
 * Classifier-free guidance sharpens that gap further.
 * Physics guidance during sampling: raw (pre-projection) residual drops `> 3×` at guidance scale 0.2 vs. 0.
 
+## GPU run
+
+`squad1 gpu-suite` on an RTX 3050 Laptop GPU (6 GB), torch 2.14.1 + CUDA 12.6, Windows, commit `9077344`. All eight experiments
+finished without errors. Raw results: `reports/gpu_suite.json`.
+
+| Experiment | Result |
+|---|---|
+| G1 Darcy residual + gradient, 256×256, batch 64 | 27 ms in float32, 53 ms in float64 |
+| G2 projection, 32×32, batch 8 | dense Gauss–Newton: 8/8 converged in 12.5 s; matrix-free (CG): 5/8 in 2312 s; 300 gradient steps: 0/8 in 5.2 s |
+| G3 precision, residual RMS after projection | `2.6e-13` in float64, `9.0e-8` in float32. bfloat16 autocast does not change the residual: none of its operations are autocast |
+| G4 encoder, 12.1 M parameters, batch 64 | 169 ms forward + backward, 991 MB peak |
+| G6 DiT sampling, 64×64, batch 8, 50 steps | 3.2 s for the experiment, 66 MB peak (untrained weights: timing only) |
+| G7 determinism | repeated sampling and projection are identical |
+
+G5 (PINN, relative L2 error 0.0067 ± 0.0011 over 3 seeds) and G8 (end to end, 2/2 converged) run on the CPU even in this suite.
+
+**Solver choice on larger grids.** G2 showed that CG needs thousands of iterations, yet `linear_solver="auto"` used it for
+Darcy grids above about 41×41. The limit now covers 64×64, and large batches are solved in groups to bound memory. One sample
+on the same GPU, default settings, without the exact-solve fallback (one run each):
+
+| Problem | Before (CG) | Now (dense) |
+|---|---|---|
+| Darcy 48×48 | 258 s, not converged | 8.9 s, converged |
+| Darcy 64×64 | 257 s, not converged | 31 s, converged (1.0 GB peak) |
+| Navier–Stokes 32×32 | 411 s, not converged | 6.8 s, converged |
+
+Above the limit `auto` still uses CG and can be slow; the pipeline's exact-solve fallback covers Darcy there.
+
 ## What is *not* claimed
 * No result here uses the team's real trained DiT or real chemistry/materials data — synthetic/manufactured data only (see `docs/DECISIONS.md`, `README.md` "Known limitations").
-* GPU behaviour is untested; `squad1 gpu-suite` defines the experiments but has only run in CPU smoke mode.
+* GPU results come from one 6 GB laptop card. Larger cards, multi-GPU and training a full-size generator on a GPU are untested.
 * Literature citations in `docs/LITERATURE.md` were not looked up live this session.
