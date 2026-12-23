@@ -34,8 +34,8 @@ python scripts/verify_end_to_end.py          # runs the real pipeline against th
 squad1 demo --out demo_out                   # trains a toy generator, samples, projects, writes a design package
 python -m pytest                             # full suite (≈ 4–6 min on CPU, 97 % line coverage)
 ```
-Python ≥ 3.10. Verified here on Python 3.13 / torch 2.12 (CPU). GPU code paths are exercised by `squad1 gpu-suite` (see
-`docs/INTEGRATION.md` §5) — they have **not** been run on a GPU yet.
+Python ≥ 3.10. Verified here on Python 3.13 / torch 2.12 (CPU). The test suite and all eight
+`squad1 gpu-suite` experiments also ran on one GPU, an RTX 3050 Laptop (6 GB); results in `docs/VERIFICATION.md`.
 
 ## Repository layout
 

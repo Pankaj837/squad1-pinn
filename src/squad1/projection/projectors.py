@@ -127,7 +127,9 @@ class GaussNewtonConfig(ProjectorConfig):
     damping: float = 1e-12  # initial / minimum Levenberg-Marquardt damping (adapted per sample)
     max_damping: float = 1e8
     linear_solver: str = "auto"  # "dense" | "cg" | "auto"
-    dense_max_elems: int = 6_000_000  # M*D per sample above which "auto" switches to CG
+    # M*D per sample above which "auto" switches to CG, and the most Jacobian elements built at once (about 290 MB in
+    # float64). Covers Darcy at 64x64: CG there needs thousands of iterations and often runs out of them.
+    dense_max_elems: int = 36_000_000
     cg_tol: float = 1e-8
     cg_max_iter: int = 3000
     line_search: Sequence[float] = (1.0, 0.5, 0.25, 0.125, 0.0625, 0.03125)
@@ -157,6 +159,14 @@ class GaussNewtonProjector(Projector):
         mask: torch.Tensor,
         lam: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor]:
+        # A batch of large Jacobians may not fit in memory: solve it in groups of samples.
+        group = max(1, self.config.dense_max_elems // (c.shape[1] * x[0].numel()))
+        if x.shape[0] > group:
+            parts = [
+                self._direction_dense(x[s], c[s], physics, h, mask[s], lam[s])
+                for s in (slice(i, i + group) for i in range(0, x.shape[0], group))
+            ]
+            return torch.cat([dx for dx, _ in parts]), torch.cat([ok for _, ok in parts])
         B = x.shape[0]
         shape = x.shape[1:]
 

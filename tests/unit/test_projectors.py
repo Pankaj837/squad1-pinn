@@ -59,6 +59,24 @@ def test_cg_matches_dense():
     assert (a - b).abs().max() < 1e-5
 
 
+def test_dense_solve_in_groups_matches_the_whole_batch():
+    x0, _ = imperfect(B=5)
+    phys = DarcyPhysics()
+    whole, _ = get_projector("gauss_newton", linear_solver="dense").project(x0, phys, h)
+    elems = phys.constraint_vector(x0[:1], h).shape[1] * x0[0].numel()
+    for limit in (2 * elems, 1):  # groups of 2, 2 and 1; then one sample at a time
+        x, info = get_projector("gauss_newton", linear_solver="dense", dense_max_elems=limit).project(x0, phys, h)
+        assert info["converged"].all()
+        assert (x - whole).abs().max() < 1e-9
+
+
+@pytest.mark.parametrize("size, solver", [(64, "dense"), (80, "cg")])
+def test_auto_solver_stays_dense_up_to_64x64(size, solver):
+    x0 = torch.rand(1, 2, size, size) + 0.1
+    _, info = get_projector("gauss_newton", max_iters=0).project(x0, DarcyPhysics(), 1 / (size - 1))
+    assert info["linear_solver"] == solver
+
+
 def test_first_order_methods_decrease_loss_monotonically_but_stall():
     x0, truth = imperfect(noise=0.1)
     phys = DarcyPhysics()
