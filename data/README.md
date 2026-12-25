@@ -29,7 +29,8 @@ NaN rows, drops negative/all-zero compositions, renormalises). Deliberately inje
 something to do: ~1% NaN-valued rows, ~1% rows whose composition doesn't sum to 1, ~1% duplicate rows,
 a few extreme-but-valid property outliers. The duplicates are exact copies of another row once the composition is
 renormalised (same fractions, same property values). The split keeps each copy in the same split as its source row,
-so no val or test row repeats a train row (38 of the 40 copies are in train, 2 in val).
+so no val or test row repeats a train row (38 of the 40 copies are in train, 2 in val). `load_dataset()` does
+not remove duplicates; they stay in and give those few rows double weight.
 
 ## `materials/` — elasticity lookup table (for `squad1.geometry.load_material`)
 
