@@ -17,6 +17,6 @@
 | Finite-volume Darcy | harmonic-mean face permeability for high-contrast media; conservative form | standard reservoir/porous-media practice (e.g. Aziz & Settari) |
 | Biot poroelasticity | steady quasi-static Navier–Cauchy + Darcy, verified by manufactured solutions | Biot 1941; Roache 2002 (MMS) |
 | Navier–Stokes check | Kovasznay flow (exact steady solution) | Kovasznay 1948 |
-| Topology optimisation | SIMP, density filter, optimality criteria; MBB half-beam with symmetry BCs; compliance 218.8 for 60×20, vf 0.5 is in the range reported for the 88-line code | Sigmund 2001; Andreassen et al. 2011 |
+| Topology optimisation | SIMP, density filter, optimality criteria; MBB half-beam with symmetry BCs; compliance 218.8 for 60×20, vf 0.5 is a regression value from this code, not compared with a cited reference | Sigmund 2001; Andreassen et al. 2011 |
 | Materials inverse design | RF surrogate + simplex search is a **baseline**; uncertainty-aware / generative approaches are the direction | Zeni et al. 2025 (MatterGen); GP/ensemble Bayesian optimisation |
 | Rule-string safety | allow-list AST evaluation, no `eval`/`exec` of untrusted text | standard secure-evaluation practice |

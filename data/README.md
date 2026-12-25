@@ -26,15 +26,17 @@ Ru, Rh, Pd, Ag, Sn, Y, La, Ce, B, C, N, O` — a placeholder vocabulary; Squad 1
 open, see `docs/DECISIONS.md` D-5) + `thermal_conductivity` (W/m/K) + `density` (kg/m³) + `specific_heat`
 (J/kg/K) + `melting_point` (K). Rows are **not** cleaned: `ChemistryInverse.load_dataset()` does that (drops
 NaN rows, drops negative/all-zero compositions, renormalises). Deliberately injected so the cleaning step has
-something to do: ~1% NaN-valued rows, ~1% rows whose composition doesn't sum to 1, ~1% near-duplicate rows,
-a few extreme-but-valid property outliers.
+something to do: ~1% NaN-valued rows, ~1% rows whose composition doesn't sum to 1, ~1% duplicate rows,
+a few extreme-but-valid property outliers. The duplicates are exact copies of another row once the composition is
+renormalised (same fractions, same property values). They are added before the train/val/test split, so a copy can
+land in a different split from its source: 4 val rows and 9 test rows repeat a train row, and 1 test row repeats a val row.
 
 ## `materials/` — elasticity lookup table (for `squad1.geometry.load_material`)
 
 | File | Rows | Purpose |
 |---|---|---|
 | `mp_elasticity_labels_synthetic.parquet` | 612 | the full lookup table (this is what `load_material()` reads — it's a selection table, not something trained on) |
-| `materials_train/val/test.parquet` / `.csv` | 428 / 92 / 92 | the same rows split three ways, in case you want to hold out a portion for your own analysis |
+| `materials_train/val/test.parquet` / `.csv` | 428 / 91 / 93 | the same rows split three ways, in case you want to hold out a portion for your own analysis |
 
 **Schema**: `material_id, formula_pretty, E` (GPa), `nu` (Poisson ratio), `density_g_cm3`. Stands in for the
 `mp_elasticity_labels.parquet` referenced but never delivered in the original Topology report. ~3% of rows

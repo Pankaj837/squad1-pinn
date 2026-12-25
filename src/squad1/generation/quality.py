@@ -7,7 +7,7 @@ from typing import Any
 import torch
 
 from squad1.contracts.candidate import CandidateDesign
-from squad1.contracts.channels import MODEL_HI, MODEL_LO
+from squad1.contracts.channels import MODEL_HI, MODEL_LO, ChannelNormalizer
 from squad1.errors import ContractError
 from squad1.physics.base import Physics
 
@@ -20,12 +20,14 @@ def quality_check(
     max_out_of_range_fraction: float = 0.02,
     max_residual_rms: float | None = None,
 ) -> dict[str, Any]:
-    """Per-sample report. ``ok[i]`` is False when a sample is non-finite, mostly outside ``[-1, 1]``,
-    or (if ``max_residual_rms`` is given) its physics residual is above the limit."""
+    """Per-sample report. ``ok[i]`` is False when a sample is non-finite, mostly outside ``[-1, 1]`` in model space
+    (a physical candidate is mapped there first), or (if ``max_residual_rms`` is given) its physics residual is above
+    the limit."""
     t = candidate.tensor
     B = t.shape[0]
     finite = torch.isfinite(t).flatten(1).all(dim=1)
-    out = ((t < MODEL_LO - range_tol) | (t > MODEL_HI + range_tol)).flatten(1).float().mean(dim=1)
+    m = t if candidate.representation == "model" else ChannelNormalizer(candidate.spec.channels).to_model(t)
+    out = ((m < MODEL_LO - range_tol) | (m > MODEL_HI + range_tol)).flatten(1).float().mean(dim=1)
     ok = finite & (out <= max_out_of_range_fraction)
     report: dict[str, Any] = {
         "batch": B,
