@@ -220,6 +220,18 @@ def test_quality_check_flags_bad_samples():
     assert r["ok"] == [True, False, True] and r["n_ok"] == 2 and "residual_rms" in r
 
 
+def test_quality_check_range_test_is_in_model_space_for_physical_candidates():
+    H = 8
+    h = 1 / (H - 1)
+    k = torch.full((1, H, H), 5.0, dtype=torch.float64)  # inside the permeability range
+    phys = CandidateDesign("darcy", torch.stack([k, solve_pressure(k, h)], 1), "physical", h)
+    for c in (phys, phys.to_model()):
+        r = quality_check(c, DarcyPhysics(), max_residual_rms=1e-6)
+        assert r["out_of_range_fraction"] == [0.0] and r["ok"] == [True]
+    bad = phys.replace(tensor=phys.tensor * torch.tensor([1e4, 1.0]).view(1, 2, 1, 1))  # k far above its range
+    assert quality_check(bad)["out_of_range_fraction"] == [0.5]
+
+
 def test_quality_check_reports_physics_errors_instead_of_raising():
     from squad1.physics import get_physics
 
