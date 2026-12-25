@@ -24,7 +24,8 @@ EDGE CASES INJECTED (to exercise `ChemistryInverse.load_dataset`'s cleaning step
     - ~1% of rows have a NaN in a target-property column (must be dropped).
     - ~1% of rows have composition fractions that do not sum to 1 before cleaning (must be renormalised).
     - ~1% of rows are duplicates: copies of another row, scaled by one factor, so they match the source exactly
-      once renormalised. They are added before the split, so a copy can land in a different split from its source.
+      once renormalised. The split keeps each copy in the same split as its source row, so no train row is
+      repeated in val or test.
     - a handful of rows are property outliers (valid but extreme) to check the surrogate does not choke.
 
 MATERIALS TABLE: synthetic (formula_pretty, E, nu, density_g_cm3, material_id) rows in the schema
@@ -106,6 +107,7 @@ def make_chemistry_dataset(rng: np.random.Generator, n: int, element_basis: np.n
     df = pd.DataFrame(comp, columns=ELEMENTS_30)
     for j, prop in enumerate(TARGET_PROPERTIES):
         df[prop] = measured[:, j]
+    df["source_row"] = np.arange(n)  # a duplicate keeps its source's value, so split() can keep them together
 
     # --- edge cases -----------------------------------------------------------------------------
     n_nan = max(1, int(0.01 * n))
@@ -173,16 +175,31 @@ def make_materials_dataset(rng: np.random.Generator, n: int) -> pd.DataFrame:
     return df.sample(frac=1.0, random_state=int(rng.integers(1 << 31))).reset_index(drop=True)
 
 
-def split(df: pd.DataFrame, rng: np.random.Generator, fracs=(0.70, 0.15, 0.15)) -> dict[str, pd.DataFrame]:
+def split(
+    df: pd.DataFrame, rng: np.random.Generator, fracs=(0.70, 0.15, 0.15), groups: Any = None
+) -> dict[str, pd.DataFrame]:
+    """Random train/val/test split. Rows with the same ``groups`` value always land in the same split."""
     n = len(df)
     idx = rng.permutation(n)
     a = int(fracs[0] * n)
     b = a + int(fracs[1] * n)
-    return {
-        "train": df.iloc[idx[:a]].reset_index(drop=True),
-        "val": df.iloc[idx[a:b]].reset_index(drop=True),
-        "test": df.iloc[idx[b:]].reset_index(drop=True),
-    }
+    if groups is None:
+        parts = [idx[:a], idx[a:b], idx[b:]]
+    else:
+        # Same permutation, but taken a group at a time (in the order of each group's first row): each group goes
+        # into the first split that still has room for all of it, so the split sizes stay a / b - a / n - b.
+        members: dict[Any, list[int]] = {}
+        for i in idx:
+            members.setdefault(groups.iloc[i], []).append(int(i))
+        sizes = [a, b - a, n - b]
+        filled: list[list[int]] = [[], [], []]
+        for rows in members.values():
+            k = 0
+            while k < 2 and len(filled[k]) + len(rows) > sizes[k]:
+                k += 1
+            filled[k].extend(rows)
+        parts = [np.array(f, dtype=int) for f in filled]
+    return {name: df.iloc[part].reset_index(drop=True) for name, part in zip(("train", "val", "test"), parts)}
 
 
 def main() -> None:
@@ -200,9 +217,10 @@ def main() -> None:
 
     basis = _element_base_properties(np.random.default_rng(args.seed))  # separate stream, ground truth is fixed
     chem = make_chemistry_dataset(rng, args.n_chemistry, basis)
-    for name, part in split(chem, rng).items():
-        part.drop(columns=["row_id"]).to_parquet(out / "chemistry" / f"chemistry_{name}.parquet", index=False)
-        part.drop(columns=["row_id"]).to_csv(out / "chemistry" / f"chemistry_{name}.csv", index=False)
+    for name, part in split(chem, rng, groups=chem["source_row"]).items():
+        part = part.drop(columns=["row_id", "source_row"])
+        part.to_parquet(out / "chemistry" / f"chemistry_{name}.parquet", index=False)
+        part.to_csv(out / "chemistry" / f"chemistry_{name}.csv", index=False)
     (out / "chemistry" / "_ground_truth_DO_NOT_USE_AS_FEATURES.json").write_text(
         json.dumps(
             {
