@@ -25,7 +25,7 @@ cond_vec = spec.encode(best.composition, inferred_params.as_dict(), targets)
 * Gate on `best.target_satisfied and best.surrogate_reliable`, but do not read that as proof. `target_satisfied` compares the
   *surrogate's prediction* with a tolerance of 0.10 dataset std, while `surrogate_reliable` allows the surrogate an error of up
   to 0.35 std. On the synthetic data the surrogate's error is 0.27–0.34 std, so a design can pass both flags and still miss its
-  target (the fourth case in `reports/phase3_verification.md` does). Tighten `max_oob_std` or confirm candidates independently.
+  target (the fourth and fifth cases in `reports/phase3_verification.md` do). Tighten `max_oob_std` or confirm candidates independently.
 
 ## 2. Physics inverse → `InferredParameters` (Shrot)
 
