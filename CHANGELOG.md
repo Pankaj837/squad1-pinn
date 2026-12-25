@@ -15,6 +15,7 @@
 * Navier–Stokes data generation failed on about 2 % of samples (pressure below the registered range; now −4.5).
 * `optimize_layout` mixed CPU and GPU tensors with its default config.
 * `linear_solver="auto"` chose CG for Darcy grids above about 41×41, where it is slow and often does not converge. It now stays with the dense solver up to 64×64 (`dense_max_elems` 6 → 36 million) and solves large batches in groups to bound memory.
+* The synthetic chemistry data put some injected duplicate rows in a different split from their source (4 val and 9 test rows repeated a train row, 1 test row a val row). The split now keeps each copy with its source; split sizes are unchanged (2828 / 606 / 606), 37 rows changed split, and `reports/phase3_verification.*` was regenerated.
 
 **Added**: first GPU run of `squad1 gpu-suite` (`reports/gpu_suite.json`, summary in `docs/VERIFICATION.md`).
 
