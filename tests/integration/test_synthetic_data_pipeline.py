@@ -49,7 +49,7 @@ def fitted_inverse(ground_truth):
 
 
 def test_train_file_loads_and_cleans_edge_cases(fitted_inverse):
-    # the generator injects ~1% NaN rows, ~1% unnormalised rows, ~1% near-duplicates into ~2828 raw train rows
+    # the generator injects ~1% NaN rows, ~1% unnormalised rows, ~1% duplicates into ~2828 raw train rows
     assert 2600 < fitted_inverse._df.shape[0] <= 2828
     assert np.allclose(fitted_inverse._df[list(fitted_inverse.cfg.elements)].sum(axis=1), 1.0, atol=1e-6)
 

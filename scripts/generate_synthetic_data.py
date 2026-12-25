@@ -23,7 +23,8 @@ HOW THE CHEMISTRY GROUND TRUTH WORKS (read before trusting any number that comes
 EDGE CASES INJECTED (to exercise `ChemistryInverse.load_dataset`'s cleaning step, not just the happy path):
     - ~1% of rows have a NaN in a target-property column (must be dropped).
     - ~1% of rows have composition fractions that do not sum to 1 before cleaning (must be renormalised).
-    - ~1% of rows are near-duplicates (same active elements, slightly different fractions).
+    - ~1% of rows are duplicates: copies of another row, scaled by one factor, so they match the source exactly
+      once renormalised. They are added before the split, so a copy can land in a different split from its source.
     - a handful of rows are property outliers (valid but extreme) to check the surrogate does not choke.
 
 MATERIALS TABLE: synthetic (formula_pretty, E, nu, density_g_cm3, material_id) rows in the schema
