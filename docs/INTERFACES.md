@@ -88,7 +88,7 @@ immediately (the Week-4 checklist's "conditioning-dim mismatch guard").
 `domain, representation, tensor_shape, channels, h, config, quality_gate_raw (per-sample finite / range / residual / ok),
 projection (ProjectionResult.to_dict), accepted [bool], cond_spec, provenance {squad1_version, seed, config_hash, python,
 torch, numpy, scipy, cuda, device, git_commit}` plus `candidate_raw.npy`, `design_final.npy`.
-`accepted[i] = converged[i] and not rejected[i]`.
+`accepted[i] = converged[i] and not rejected[i]`, and also `quality_gate_raw.ok[i]` when `max_residual_rms_gate` is set.
 
 ## 8. Cooling-plate contract (application layer)
 

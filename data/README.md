@@ -36,7 +36,7 @@ land in a different split from its source: 4 val rows and 9 test rows repeat a t
 | File | Rows | Purpose |
 |---|---|---|
 | `mp_elasticity_labels_synthetic.parquet` | 612 | the full lookup table (this is what `load_material()` reads — it's a selection table, not something trained on) |
-| `materials_train/val/test.parquet` / `.csv` | 428 / 92 / 92 | the same rows split three ways, in case you want to hold out a portion for your own analysis |
+| `materials_train/val/test.parquet` / `.csv` | 428 / 91 / 93 | the same rows split three ways, in case you want to hold out a portion for your own analysis |
 
 **Schema**: `material_id, formula_pretty, E` (GPa), `nu` (Poisson ratio), `density_g_cm3`. Stands in for the
 `mp_elasticity_labels.parquet` referenced but never delivered in the original Topology report. ~3% of rows
