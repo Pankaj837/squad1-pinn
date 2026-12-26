@@ -226,7 +226,7 @@ def test_cooling_plate_flow_from_generator_to_repaired_design(toy):
     plate = CoolingPlate()
     fixed, info = optimize_layout(plate, pkg.final, LayoutConfig(steps=30))
     assert fixed.domain == "cooling_plate" and fixed.tensor.shape == pkg.final.tensor.shape
-    # whatever the generator produced, the returned design is flow-consistent and reports honest constraint flags
+    # whatever the generator produced, the returned design is flow-consistent and reports accurate constraint flags
     phys = fixed.to_physical().tensor.double()
     assert DarcyPhysics().loss(phys, H).max() < 1e-8
     assert all(isinstance(r["constraints_satisfied"], bool) for r in info["report_after"])

@@ -2,9 +2,9 @@
 
 Pipeline: load composition/property table -> fit multi-output Random-Forest surrogate (with out-of-bag error) ->
 rank dataset rows by closeness to the target properties -> refine each seed with batched Dirichlet proposals on the
-composition simplex -> physical sanity checks -> honest error reporting.
+composition simplex -> physical sanity checks -> error reporting that includes the surrogate's uncertainty.
 
-Honesty features (compared with the first baseline):
+Error-reporting features (compared with the first baseline):
   * the score used for search *and* the reported ``target_error`` include the surrogate's out-of-bag variance, so the
     reported error is not the optimistic point estimate of a model that was just optimised against;
   * ``target_satisfied`` states explicitly whether every property is within ``target_tolerance_std`` dataset-stds;
