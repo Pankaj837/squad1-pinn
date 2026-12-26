@@ -42,7 +42,7 @@ Reading: GN reaches machine-zero residual where 300 steps of gradient descent st
 recovers `p` perfectly here because only `p` was corrupted and the true `k` was given; GN also moves `k`, and this table does
 not measure that change. Timings are in `evidence.json` and depend on machine load.
 
-**Cooling plate: layout-sensitive, energy-conserving, honestly gated** (`cooling_plate`):
+**Cooling plate: layout-sensitive, energy-conserving, constraint-gated** (`cooling_plate`):
 * Random layouts: max energy-balance error `1.2e-13` (should be ≈0).
 * Optimizer repair of a violating 2-channel design: before `{T=41.9°C, Δp=16.1 kPa, weight=0.83, satisfied=False}` → after `{T=37.4°C, Δp=4.8 kPa, weight=0.26, satisfied=True}`, `flow_residual` is `~1e-14`. That holds by construction: the pressure is re-solved from `k`, so this number does not test the incoming candidate's own pressure.
 * Same channel area, different layout: straight channels Δp = **8.04 kPa**; the *same pixels shuffled* → Δp = **3405.79 kPa** (layout matters; the original algebraic model gave identical numbers for both).
@@ -92,4 +92,4 @@ Above the limit `auto` still uses CG and can be slow; the pipeline's exact-solve
 ## What is *not* claimed
 * No result here uses the team's real trained DiT or real chemistry/materials data — synthetic/manufactured data only (see `docs/DECISIONS.md`, `README.md` "Known limitations").
 * GPU results come from one 6 GB laptop card. Larger cards, multi-GPU and training a full-size generator on a GPU are untested.
-* Literature citations in `docs/LITERATURE.md` were not looked up live this session.
+* Literature citations in `docs/LITERATURE.md` were not re-checked against the sources.

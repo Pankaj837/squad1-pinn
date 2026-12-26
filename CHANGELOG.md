@@ -39,7 +39,7 @@ Consolidates the Squad 1 components into one package (see README for the module 
 * `sympify` + `exec` on rule strings (arbitrary code execution) → allow-list compiler.
 * Tokenizer silently dropped `Hf/Ti/Zr/Mo/Ta/W`, lost `<EOS>` on truncation → strict tokenizers.
 * Cross-attention over a single context token (softmax ≡ 1) → per-scalar context tokens.
-* Chemistry: reported error 38× optimistic, NaN and raw-scale values passed through → out-of-bag-honest scoring, guards.
+* Chemistry: reported error 38× optimistic, NaN and raw-scale values passed through → scoring with out-of-bag error, guards.
 * Cooling-plate metrics depended only on channel area fraction; flow residual worsened after "projection"; STL had inverted normals → solved-physics model, exact-flow projection, closed positively-oriented meshes.
 * Lattice: duplicated struts (up to 2.25×), 160 disconnected bodies, density +54 %; MBB BCs non-standard → graph-canonical lattice, voxel-union density, standard BCs.
 * Generators' synthetic data violated their own PDE residuals → on-manifold data (analytic or Newton-solved).
