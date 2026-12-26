@@ -48,7 +48,7 @@ Checkpoints: `torch.save({"model": model.state_dict()}, path)`; load with `weigh
 
 ```python
 from squad1.pipeline import Squad1Pipeline, E2EConfig
-pipe = Squad1Pipeline(model, scheduler, cond_spec, E2EConfig(domain="darcy", n=64, steps=50, cfg_scale=1.5, method="gauss_newton",
+pipe = Squad1Pipeline(model, scheduler, cond_spec, E2EConfig(domain="darcy", n=64, steps=50, cfg_scale=0.5, method="gauss_newton",
                                                              max_correction_rms=0.5, seed=0))
 pkg = pipe.run(cond_items, boundary=BoundarySpec(...))
 pkg.save("out/")           # package.json + candidate_raw.npy + design_final.npy

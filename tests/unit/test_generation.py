@@ -147,7 +147,7 @@ def test_sampler_determinism_range_and_cfg():
     a = sample(m, s, 3, cond_vec=cv, steps=5, seed=7)
     b = sample(m, s, 3, cond_vec=cv, steps=5, seed=7)
     c = sample(m, s, 3, cond_vec=cv, steps=5, seed=8)
-    g = sample(m, s, 3, cond_vec=cv, steps=5, seed=7, cfg_scale=2.0)
+    g = sample(m, s, 3, cond_vec=cv, steps=5, seed=7, cfg_scale=1.0)
     assert torch.equal(a, b) and not torch.equal(a, c) and not torch.equal(a, g)
     assert a.abs().max() <= 1.0 and torch.isfinite(a).all()
     with pytest.raises(ContractError):
@@ -156,6 +156,21 @@ def test_sampler_determinism_range_and_cfg():
         sample(m, s, 3, cond_vec=cv[:2], steps=5)
     with pytest.raises(ContractError):
         sample(m, s, 2, steps=5, physics_scale=1.0)
+
+
+def test_guidance_strength_is_continuous_at_zero():
+    s = DiffusionScheduler(50)
+    m = make_dit(cond_dim=4)
+    for p in m.parameters():
+        if p.ndim > 1:
+            torch.nn.init.normal_(p, std=0.05)
+    cv = torch.randn(3, 4)
+    off = sample(m, s, 3, cond_vec=cv, steps=5, seed=7)
+    near = sample(m, s, 3, cond_vec=cv, steps=5, seed=7, cfg_scale=1e-4)
+    full = sample(m, s, 3, cond_vec=cv, steps=5, seed=7, cfg_scale=1.0)
+    gap = float((full - off).abs().max())
+    assert gap > 1e-3  # guidance does something
+    assert float((near - off).abs().max()) < 1e-2 * gap  # a tiny scale is a tiny change, not a jump
 
 
 def test_generate_candidates_contract():

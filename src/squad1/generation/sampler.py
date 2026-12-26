@@ -34,7 +34,8 @@ def sample(
 ) -> torch.Tensor:
     """Return model-space samples ``(n, C, S, S)`` in ``[-1, 1]``.
 
-    ``cfg_scale`` > 0 needs ``cond_vec`` and a model with ``cond_dim`` (classifier-free guidance).
+    ``cfg_scale`` > 0 needs ``cond_vec`` and a model with ``cond_dim`` (classifier-free guidance,
+    ``eps_c + cfg_scale * (eps_c - eps_u)``: 0 is the plain conditional model, and the strength grows smoothly from 0).
     ``physics_scale`` > 0 needs ``physics``, ``normalizer`` and ``h``: each step is nudged down the gradient of the
     physics loss of the predicted clean sample (RMS step size = ``physics_scale``). With scale 0 nothing is touched
     (recommended default: guidance lowers the residual but never makes it zero — project afterwards).
@@ -60,7 +61,7 @@ def sample(
         eps = model(x, tt, cv, cf)
         if cfg_scale > 0:
             eps_u = model(x, tt, cv, cf, drop_cond=torch.ones(n, dtype=torch.bool, device=dev))
-            eps = eps_u + cfg_scale * (eps - eps_u)
+            eps = eps + cfg_scale * (eps - eps_u)
         x0 = scheduler.predict_x0(x, tt, eps).clamp(MODEL_LO, MODEL_HI)
         x_next = scheduler.ddim_step(x, t, t_prev, eps, x0=x0)
         if physics_scale > 0:

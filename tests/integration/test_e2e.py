@@ -160,7 +160,7 @@ def conditioned_model(**kw):
 
 def test_conditioned_pipeline_end_to_end():
     pipe = Squad1Pipeline(
-        conditioned_model(), DiffusionScheduler(50), SPEC, E2EConfig(n=2, steps=5, seed=4, cfg_scale=1.5)
+        conditioned_model(), DiffusionScheduler(50), SPEC, E2EConfig(n=2, steps=5, seed=4, cfg_scale=0.5)
     )
     pkg = pipe.run([ITEM, {**ITEM, "target": {"T_op": 700.0}}], BSPEC)
     assert pkg.final.batch_size == 2

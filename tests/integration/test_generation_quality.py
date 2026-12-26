@@ -41,7 +41,7 @@ def test_trained_generator_follows_the_conditioning(trained):
 
     low, high = (0.3 - 0.8) / 0.4, (1.3 - 0.8) / 0.4
     assert logk_std(high, 0.0) > 2.0 * logk_std(low, 0.0)  # conditioned contrast is respected
-    assert logk_std(high, 2.0) / logk_std(low, 2.0) > logk_std(high, 0.0) / logk_std(low, 0.0)  # CFG sharpens it
+    assert logk_std(high, 1.0) / logk_std(low, 1.0) > logk_std(high, 0.0) / logk_std(low, 0.0)  # CFG sharpens it
 
 
 @pytest.mark.slow
