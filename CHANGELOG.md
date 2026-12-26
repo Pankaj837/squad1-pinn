@@ -16,12 +16,16 @@
 * `optimize_layout` mixed CPU and GPU tensors with its default config.
 * `linear_solver="auto"` chose CG for Darcy grids above about 41×41, where it is slow and often does not converge. It now stays with the dense solver up to 64×64 (`dense_max_elems` 6 → 36 million) and solves large batches in groups to bound memory.
 * The synthetic chemistry data put some injected duplicate rows in a different split from their source (4 val and 9 test rows repeated a train row, 1 test row a val row). The split now keeps each copy with its source; split sizes are unchanged (2828 / 606 / 606), 37 rows changed split, and `reports/phase3_verification.*` was regenerated.
+* Classifier-free guidance jumped at `cfg_scale` 0: 0 sampled the conditional model, 0.01 an almost unconditional one and 1 the conditional one again. Guidance is now `eps_c + cfg_scale * (eps_c - eps_u)`, so 0 is still off and the strength grows smoothly from there.
+* `load_material(formula=...)` silently returned the first of several rows with that formula (the synthetic table has 8 formulas drawn twice with unrelated properties). It now warns. The generator draws each material composition once and splits the materials by formula; the committed files were not regenerated (see `data/README.md`).
+* The Darcy exact-solve fallback always built the dense matrix (about 2 GB per sample at 128×128) and hid any error, out of memory included. `DarcyPhysics` now uses CG above 64×64 (`solver="auto"`), and `metadata["fallback_skipped"]` says why a tried fallback was not used.
+* `build_toy_generator(cond_dim > 0)` never trained the conditioning. It takes `cond_vec` and raises without it.
 
 **Added**: first GPU run of `squad1 gpu-suite` (`reports/gpu_suite.json`, summary in `docs/VERIFICATION.md`).
 
 **Changed**: benchmarks G2, G3, G7 and `collect_evidence.py` are seeded; documentation claims corrected to match the evidence.
 
-**Compatibility**: a Navier–Stokes generator trained with the old pressure range must be retrained or use the old `ChannelSpec`.
+**Compatibility**: a Navier–Stokes generator trained with the old pressure range must be retrained or use the old `ChannelSpec`. An old `cfg_scale` of `s` above 1 is now `s - 1` (2.0 → 1.0); old values between 0 and 1 weakened the condition and have no equivalent. `DarcyPhysics()` defaults to `solver="auto"`, which is the old dense solve up to 64×64.
 
 ## 1.0.0 — first integrated release
 
