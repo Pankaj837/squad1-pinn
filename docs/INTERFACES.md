@@ -46,6 +46,9 @@ ProjectionResult(projected: CandidateDesign,          # SAME representation and 
 * Downstream code must treat `converged == False and rejected == False` as "not on the manifold". The residual is normally
   lower than before, but it can be higher when the input was outside the registered ranges and had to be clamped.
 * `metadata["cg_unconverged"]` (per sample) marks designs whose inner CG solve ran out of iterations at least once.
+* `metadata["fallback_skipped"]` (per sample) says why a tried exact-solve fallback was not used (`not_solved`,
+  `out_of_range`, or `solve_failed: <error>`); `None` where it was used or not needed. The Darcy fallback uses the dense
+  solve up to 64×64 and CG above (`DarcyPhysics(solver="auto")`).
 
 ## 3. Conditioning vector (`CondSpec`)
 

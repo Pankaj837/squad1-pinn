@@ -142,6 +142,31 @@ def test_fallback_solve_rescues_unconverged_samples_and_is_reported():
     assert capped.rejected.all() and torch.equal(capped.projected.tensor, c.tensor)
 
 
+def test_large_grids_fall_back_to_cg_and_a_failed_fallback_says_why(monkeypatch):
+    import squad1.physics.darcy as darcy
+
+    c = darcy_candidate("model", noise=0.3)
+    real, methods = darcy.solve_pressure, []
+
+    def spy(k, h, bc=None, method="dense", **kw):
+        methods.append(method)
+        return real(k, h, bc, method=method, **kw)
+
+    monkeypatch.setattr(darcy, "solve_pressure", spy)
+    monkeypatch.setattr(darcy, "DENSE_MAX_UNKNOWNS", 10)  # 14x14 counts as large: no dense matrix
+    r = PCFMPipeline(max_iters=1).project(c)
+    assert methods == ["cg", "cg"] and r.converged.all() and r.metadata["fallback_solve"] == [True, True]
+    assert r.metadata["fallback_skipped"] == [None, None]
+
+    def out_of_memory(*a, **kw):
+        raise MemoryError("no room for the matrix")
+
+    monkeypatch.setattr(darcy, "solve_pressure", out_of_memory)
+    r = PCFMPipeline(max_iters=1).project(c)
+    assert not r.converged.any() and r.metadata["fallback_solve"] == [False, False]
+    assert r.metadata["fallback_skipped"] == ["solve_failed: MemoryError: no room for the matrix"] * 2
+
+
 def test_fallback_respects_correction_cap_after_solve():
     c = darcy_candidate("model", noise=0.3)
     ok = PCFMPipeline(max_iters=1).project(c)
@@ -201,6 +226,7 @@ def test_boundary_pressure_outside_the_range_is_never_converged(method):
     r = PCFMPipeline(method=method).project(uniform_darcy(p_left=2.0))  # p is registered on [0, 1]
     assert not r.converged.any() and not r.rejected.any()
     assert r.metadata["fallback_solve"] == [False]
+    assert r.metadata["fallback_skipped"] == (["out_of_range"] if method == "gauss_newton" else [None])
     if method == "solve":  # exact flow solution, but p reaches 2
         assert r.residual_rms_after.max() < 1e-8 and r.metadata["in_range"] == [False]
 

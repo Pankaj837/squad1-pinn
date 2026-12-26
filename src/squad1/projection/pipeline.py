@@ -92,28 +92,35 @@ class PCFMPipeline:
 
     def _fallback(
         self, x: torch.Tensor, x0: torch.Tensor, info: dict[str, Any], physics: Physics, h: float
-    ) -> list[bool]:
+    ) -> tuple[list[bool], list[str | None]]:
         """Samples the projector could not bring to the manifold get the physics' exact partial solve (Darcy: re-solve
-        ``p`` for the given ``k``) when one exists; reported per sample in ``metadata['fallback_solve']``."""
+        ``p`` for the given ``k``) when one exists; reported per sample in ``metadata['fallback_solve']``, and why a
+        tried fallback was not used in ``metadata['fallback_skipped']``."""
         used = [False] * x.shape[0]
+        skipped: list[str | None] = [None] * x.shape[0]
         if not self.fallback_solve:
-            return used
+            return used, skipped
         cap, tol = self.projector.config.max_correction_rms, self.projector.config.tol
         # one sample at a time: the dense solve is large, and one singular sample must not cost the others their rescue
         for b in torch.nonzero(~info["converged"] & ~info["rejected"]).flatten().tolist():
             x0b = x0[b : b + 1]
             try:
                 dep = physics.solve_dependent(physics.clamp_feasible(x0b), h)  # solve for an admissible k
-            except Exception:
+            except Exception as exc:  # e.g. CG out of iterations, or out of memory
+                skipped[b] = f"solve_failed: {type(exc).__name__}: {exc}"
                 continue
             if dep is None:
-                return used
+                return used, skipped
             dep = dep.to(x.dtype)
             with torch.no_grad():
                 loss = physics.loss(dep, h)[0]
                 corr = rms_correction(dep, x0b)[0]
             solved = bool(torch.isfinite(loss)) and bool(loss.sqrt() <= tol) and bool(loss < info["loss_after"][b])
-            if not (solved and bool(in_registered_range(dep, physics)[0])):
+            if not solved:
+                skipped[b] = "not_solved"
+                continue
+            if not bool(in_registered_range(dep, physics)[0]):
+                skipped[b] = "out_of_range"
                 continue
             used[b] = True
             if cap is not None and float(corr) > cap:
@@ -129,7 +136,7 @@ class PCFMPipeline:
                 info["correction"][b] = corr
                 info["in_range"][b] = True
                 info["converged"][b] = True
-        return used
+        return used, skipped
 
     def project(self, candidate: CandidateDesign) -> ProjectionResult:
         if not isinstance(candidate, CandidateDesign):
@@ -142,7 +149,7 @@ class PCFMPipeline:
         physics = ModelSpacePhysics(inner)
         x0 = candidate.to_model().tensor.to(self.compute_dtype)
         x, info = self.projector.project(x0, physics, candidate.h, rms_correction)
-        fallback = self._fallback(x, x0, info, physics, candidate.h)
+        fallback, fallback_skipped = self._fallback(x, x0, info, physics, candidate.h)
         out_model = candidate.to_model().replace(tensor=x.to(in_dtype))
         out = out_model if candidate.representation == "model" else out_model.to_physical()
         # untouched (rejected) samples must come back bit-identical, not via a round trip
@@ -170,6 +177,7 @@ class PCFMPipeline:
                 **{k: v for k, v in info.items() if k == "linear_solver"},
                 **({"cg_unconverged": info["cg_unconverged"].tolist()} if "cg_unconverged" in info else {}),
                 "fallback_solve": fallback,
+                "fallback_skipped": fallback_skipped,
                 "in_range": info["in_range"].tolist(),
             },
         )

@@ -96,7 +96,7 @@ print(result.residual_rms_before, result.residual_rms_after, result.converged, r
 * PIRF / sCM-PINN have no formal definition in the project documents → not implemented under those names (`residual_weighted` is an explicit residual-feedback variant; see `docs/DECISIONS.md`).
 * Physics-inverse (Shrot) and the boundary parser (Data team) are **interfaces + validators**, not solvers.
 * Cooling-plate constants are illustrative (reduced-order model), not validated CFD.
-* Dense solves cap the differentiable cooling model at ≈ 5000 cells; matrix-free projection has no preconditioner, so on large grids (roughly 48×48 and up, depending on the permeability contrast) the inner CG solve can run out of iterations. Darcy designs then fall back to the exact flow solve (`metadata["fallback_solve"]`); other domains are returned unconverged.
+* Dense solves cap the differentiable cooling model at ≈ 5000 cells; matrix-free projection has no preconditioner, so on large grids (roughly 48×48 and up, depending on the permeability contrast) the inner CG solve can run out of iterations. Darcy designs then fall back to the exact flow solve (`metadata["fallback_solve"]`, CG above 64×64; if that fails too, `metadata["fallback_skipped"]` says why); other domains are returned unconverged.
 * Darcy projection handles one boundary problem per batch: constant pressure on the two `x` sides, no-flow `y` walls, no sources. Anything else raises `ConditioningError`.
 * Biology (Turing) and Maxwell domains are not included: no steady formulation is specified.
 
