@@ -7,6 +7,7 @@ Follows the structure of the classic 88-line MATLAB code (Andreassen et al. 2011
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -211,8 +212,9 @@ def load_material(
 ) -> dict[str, Any]:
     """Pick a material from a labelled elasticity table (columns: formula_pretty, E, nu, density_g_cm3, material_id).
 
-    ``source`` is a ``.parquet``/``.csv`` path or a DataFrame. Selection: exact ``formula``; else nearest
-    ``target_E_gpa``; else the stiffest. Validates physical ranges instead of trusting the table.
+    ``source`` is a ``.parquet``/``.csv`` path or a DataFrame. Selection: exact ``formula`` (the first valid row, with a
+    warning when several rows share it); else nearest ``target_E_gpa``; else the stiffest. Validates physical ranges
+    instead of trusting the table.
     """
     try:
         import pandas as pd
@@ -237,6 +239,13 @@ def load_material(
         m = df[df["formula_pretty"] == formula]
         if m.empty:
             raise ConditioningError(f"formula {formula!r} not found")
+        if len(m) > 1:
+            ids = ", ".join(str(i) for i in m.get("material_id", m.index))
+            warnings.warn(
+                f"{len(m)} valid rows have formula {formula!r} ({ids}); returning the first. Their properties may"
+                " differ: pass a table filtered by material_id to choose one",
+                stacklevel=2,
+            )
         row = m.iloc[0]
     elif target_E_gpa is not None:
         row = df.loc[(df["E"] - target_E_gpa).abs().idxmin()]

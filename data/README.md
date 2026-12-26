@@ -41,5 +41,16 @@ not remove duplicates; they stay in and give those few rows double weight.
 
 **Schema**: `material_id, formula_pretty, E` (GPa), `nu` (Poisson ratio), `density_g_cm3`. Stands in for the
 `mp_elasticity_labels.parquet` referenced but never delivered in the original Topology report. ~3% of rows
-are deliberately invalid (negative `E`, or `nu` outside `(-1, 0.5)`) to exercise `load_material`'s filtering;
-a few duplicate formulas with slightly different measurements are included too.
+are deliberately invalid (negative `E`, or `nu` outside `(-1, 0.5)`) to exercise `load_material`'s filtering.
+
+Repeated formulas: 12 rows (`material_id` `synth-mat-dup-*`) are copies of another row with `E` changed by up to ±5%.
+Separately, 8 formulas were drawn twice by chance, and those pairs have unrelated properties (e.g. `W0.22SiC0.78`:
+`E` 307 vs 74 GPa); 6 more compositions appear twice with their two parts in the other order (e.g. `Fe0.8Ti0.2` /
+`Ti0.2Fe0.8`). `load_material(formula=...)` matches the exact string; when several valid rows match, it warns and
+returns the first. The committed split was made before the generator grouped rows by formula: 12 formulas appear in
+more than one of `materials_train/val/test` (6 through a copy, 6 by chance). Nothing in this repo uses those three
+files. The generator now draws each composition once and keeps rows with the same formula in one split, but the files
+here were not regenerated (that would also change `reports/phase3_verification.*`).
+
+Formulas are labels made by joining two root names and their fractions, not chemical formulas to parse:
+`Ta0.11ZrB20.89` means Ta 0.11 + ZrB2 0.89.

@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -228,3 +230,21 @@ def test_load_material(tmp_path):
         load_material(df.assign(E=-1.0))
     with pytest.raises(FileNotFoundError):
         load_material(tmp_path / "missing.parquet")
+
+
+def test_load_material_warns_when_a_formula_is_ambiguous():
+    df = pd.DataFrame(
+        {
+            "material_id": ["a", "b", "c"],
+            "formula_pretty": ["W0.22SiC0.78", "Fe", "W0.22SiC0.78"],
+            "E": [307.0, 200.0, 74.0],
+            "nu": [0.29, 0.29, 0.38],
+            "density_g_cm3": [5.9, 7.8, 3.9],
+        }
+    )
+    with pytest.warns(UserWarning, match="2 valid rows have formula 'W0.22SiC0.78' \\(a, c\\)"):
+        assert load_material(df, formula="W0.22SiC0.78")["material_id"] == "a"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert load_material(df, formula="Fe")["E_gpa"] == 200.0
+        assert load_material(df.iloc[1:], formula="W0.22SiC0.78")["material_id"] == "c"
