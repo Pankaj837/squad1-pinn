@@ -93,6 +93,10 @@ torch, numpy, scipy, cuda, device, git_commit}` plus `candidate_raw.npy`, `desig
 ## 8. Cooling-plate contract (application layer)
 
 `CoolingPlate.report(k, h)` → per sample `max_temperature_C, pressure_drop_kPa, relative_weight, flow_residual,
-energy_balance_error, temperature_ok, pressure_drop_ok, constraints_satisfied, targets`. `constraints_satisfied` is true only if
-both limits hold **and** `flow_residual < 1e-8`; `optimize_layout` returns a design whose pressure channel is the exact flow
-solution of its layout (it cannot degrade flow consistency) and never reports success it did not achieve.
+energy_balance_error, temperature_ok, pressure_drop_ok, structure_ok, constraints_satisfied, targets`. `structure_ok` means
+`relative_weight >= min_solid_fraction`. `constraints_satisfied` is true only if both limits hold, `structure_ok` holds and
+`flow_residual < 1e-8`. `report` takes only `k` and solves the pressure itself, so `flow_residual` is the rounding error of
+that solve (about 1e-15 to 1e-14) and in practice never fails the check: it does not test a candidate's own pressure channel
+(use `DarcyPhysics.residual_rms` or the projection result for that). `optimize_layout` returns a design whose pressure
+channel is the exact flow solution of its layout (it cannot degrade flow consistency) and never reports success it did not
+achieve.
