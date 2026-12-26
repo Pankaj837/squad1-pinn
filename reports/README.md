@@ -13,5 +13,3 @@ Regenerate:
 python scripts/generate_synthetic_data.py   # if data/ doesn't exist yet
 python scripts/verify_end_to_end.py
 ```
-The chat summary given after this work ("Phase 3 — Verification") is a condensed narrative of exactly the two
-`phase3_verification` files — nothing in that summary was invented separately from what these scripts actually printed.
