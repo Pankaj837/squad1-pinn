@@ -160,7 +160,7 @@ def conditioned_model(**kw):
 
 def test_conditioned_pipeline_end_to_end():
     pipe = Squad1Pipeline(
-        conditioned_model(), DiffusionScheduler(50), SPEC, E2EConfig(n=2, steps=5, seed=4, cfg_scale=1.5)
+        conditioned_model(), DiffusionScheduler(50), SPEC, E2EConfig(n=2, steps=5, seed=4, cfg_scale=0.5)
     )
     pkg = pipe.run([ITEM, {**ITEM, "target": {"T_op": 700.0}}], BSPEC)
     assert pkg.final.batch_size == 2
@@ -208,6 +208,16 @@ def test_domain_library_generator_projection_roundtrip():
         model, sched, config=E2EConfig(domain="laplace_heat", n=3, steps=5, method="gauss_newton")
     ).run()
     assert pkg.result.residual_rms_after.max() < 1e-3 * pkg.result.residual_rms_before.min()
+
+
+def test_toy_generator_with_conditioning_needs_the_condition_vectors():
+    small = dict(train_steps=2, n_train=8, hidden=16, depth=1)
+    with pytest.raises(ContractError):
+        build_toy_generator("darcy", 8, cond_dim=2, **small)  # would train only the null condition
+    with pytest.raises(ContractError):
+        build_toy_generator("darcy", 8, cond_vec=torch.zeros(8, 2), **small)
+    model, _, hist = build_toy_generator("darcy", 8, cond_dim=2, cond_vec=torch.randn(8, 2), **small)
+    assert model.cond_dim == 2 and len(hist["loss"]) > 0
 
 
 def test_cooling_plate_flow_from_generator_to_repaired_design(toy):

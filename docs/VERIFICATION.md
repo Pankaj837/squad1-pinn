@@ -6,10 +6,10 @@ push. The tests and `squad1 gpu-suite` also ran on a laptop GPU (see "GPU run" b
 ```bash
 pip install -e ".[dev]"
 squad1 selftest                     # 6/6 PASS
-ruff format --check src tests       # 65 files already formatted
+ruff format --check src tests       # 66 files already formatted
 ruff check src tests                # All checks passed!
 mypy                                 # Success: no issues found in 47 source files
-python -m pytest --cov=squad1       # 282 tests (one needs a GPU), coverage ≥ 85% required
+python -m pytest --cov=squad1       # 288 tests (one needs a GPU), coverage ≥ 85% required
 ```
 
 ## Headline evidence (regenerate with `python scripts/collect_evidence.py`, raw numbers in `docs/evidence.json`)

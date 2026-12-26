@@ -83,6 +83,21 @@ def test_materials_lookup_filters_synthetic_invalid_rows():
     assert abs(m2["E_gpa"] - 200.0) < abs(m["E_gpa"] - 200.0)
 
 
+def test_generator_draws_each_material_once_and_keeps_a_formula_in_one_split(tmp_path, monkeypatch):
+    import generate_synthetic_data as gen
+
+    monkeypatch.setattr(sys, "argv", ["gen", "--out", str(tmp_path), "--n-chemistry", "200", "--n-materials", "600"])
+    gen.main()
+    full = pd.read_parquet(tmp_path / "materials" / "mp_elasticity_labels_synthetic.parquet")
+    copies = full.material_id.str.contains("dup")
+    assert copies.sum() == 12 and full[~copies].formula_pretty.is_unique
+    parts = [
+        set(pd.read_parquet(tmp_path / "materials" / f"materials_{n}.parquet").formula_pretty)
+        for n in ("train", "val", "test")
+    ]
+    assert not (parts[0] & parts[1] or parts[0] & parts[2] or parts[1] & parts[2])
+
+
 def test_discovered_composition_flows_through_condspec_and_encoder(fitted_inverse, ground_truth):
     train_df = pd.read_parquet(DATA / "chemistry" / "chemistry_train.parquet").dropna()
     target = {p: float(train_df[p].iloc[0]) for p in ground_truth["props"]}

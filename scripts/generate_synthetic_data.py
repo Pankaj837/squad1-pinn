@@ -31,7 +31,8 @@ EDGE CASES INJECTED (to exercise `ChemistryInverse.load_dataset`'s cleaning step
 MATERIALS TABLE: synthetic (formula_pretty, E, nu, density_g_cm3, material_id) rows in the schema
 `squad1.geometry.load_material()` expects, replacing the missing `mp_elasticity_labels.parquet`
 referenced (but never delivered) in the original Topology report. ~3% of rows are deliberately invalid
-(E <= 0 or nu outside (-1, 0.5)) to exercise load_material's own filtering.
+(E <= 0 or nu outside (-1, 0.5)) to exercise load_material's own filtering. Each composition is drawn once; ~2% of
+rows are then copied with a slightly different E (same formula). The split keeps rows with the same formula together.
 
 Regenerate with:  python scripts/generate_synthetic_data.py [--out data] [--seed 20260927]
 """
@@ -142,9 +143,15 @@ _MATERIAL_ROOTS = [
 
 def make_materials_dataset(rng: np.random.Generator, n: int) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
+    seen: set[frozenset[tuple[str, float]]] = set()
     for i in range(n):
-        a, b = rng.choice(_MATERIAL_ROOTS, 2, replace=False)
-        frac = round(float(rng.uniform(0.1, 0.9)), 2)
+        while True:  # redraw a composition that is already in the table (in either order), so formulas are unique
+            a, b = rng.choice(_MATERIAL_ROOTS, 2, replace=False)
+            frac = round(float(rng.uniform(0.1, 0.9)), 2)
+            key = frozenset({(str(a), frac), (str(b), round(1 - frac, 2))})
+            if key not in seen:
+                break
+        seen.add(key)
         formula = a if frac >= 0.98 else f"{a}{frac:g}{b}{round(1 - frac, 2):g}"
         e_gpa = float(np.exp(rng.normal(np.log(150.0), 0.6)))  # ~ 10 .. 900 GPa, median 150
         nu = float(np.clip(rng.normal(0.28, 0.06), -0.3, 0.48))
@@ -240,7 +247,7 @@ def main() -> None:
     )
 
     mats = make_materials_dataset(rng, args.n_materials)
-    for name, part in split(mats, rng).items():
+    for name, part in split(mats, rng, groups=mats["formula_pretty"]).items():  # a copy stays with its source
         part.to_parquet(out / "materials" / f"materials_{name}.parquet", index=False)
         part.to_csv(out / "materials" / f"materials_{name}.csv", index=False)
     # load_material() consumes a single table (it is a lookup/selection table, not something trained on)

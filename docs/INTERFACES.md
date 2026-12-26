@@ -46,6 +46,9 @@ ProjectionResult(projected: CandidateDesign,          # SAME representation and 
 * Downstream code must treat `converged == False and rejected == False` as "not on the manifold". The residual is normally
   lower than before, but it can be higher when the input was outside the registered ranges and had to be clamped.
 * `metadata["cg_unconverged"]` (per sample) marks designs whose inner CG solve ran out of iterations at least once.
+* `metadata["fallback_skipped"]` (per sample) says why a tried exact-solve fallback was not used (`not_solved`,
+  `out_of_range`, or `solve_failed: <error>`); `None` where it was used or not needed. The Darcy fallback uses the dense
+  solve up to 64×64 and CG above (`DarcyPhysics(solver="auto")`).
 
 ## 3. Conditioning vector (`CondSpec`)
 
@@ -93,6 +96,10 @@ torch, numpy, scipy, cuda, device, git_commit}` plus `candidate_raw.npy`, `desig
 ## 8. Cooling-plate contract (application layer)
 
 `CoolingPlate.report(k, h)` → per sample `max_temperature_C, pressure_drop_kPa, relative_weight, flow_residual,
-energy_balance_error, temperature_ok, pressure_drop_ok, constraints_satisfied, targets`. `constraints_satisfied` is true only if
-both limits hold **and** `flow_residual < 1e-8`; `optimize_layout` returns a design whose pressure channel is the exact flow
-solution of its layout (it cannot degrade flow consistency) and never reports success it did not achieve.
+energy_balance_error, temperature_ok, pressure_drop_ok, structure_ok, constraints_satisfied, targets`. `structure_ok` means
+`relative_weight >= min_solid_fraction`. `constraints_satisfied` is true only if both limits hold, `structure_ok` holds and
+`flow_residual < 1e-8`. `report` takes only `k` and solves the pressure itself, so `flow_residual` is the rounding error of
+that solve (about 1e-15 to 1e-14) and in practice never fails the check: it does not test a candidate's own pressure channel
+(use `DarcyPhysics.residual_rms` or the projection result for that). `optimize_layout` returns a design whose pressure
+channel is the exact flow solution of its layout (it cannot degrade flow consistency) and never reports success it did not
+achieve.

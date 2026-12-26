@@ -16,6 +16,10 @@ import torch.nn.functional as F
 from squad1.errors import ConvergenceError, PhysicsError
 from squad1.physics.base import Physics, require_positive
 
+# Most interior unknowns ((H-2)*W) for which DarcyPhysics(solver="auto") builds the dense matrix: the 3968 of a 64x64
+# grid, a 126 MB float64 matrix per sample. 128x128 would need 2 GB, so larger grids use CG.
+DENSE_MAX_UNKNOWNS = 62 * 64
+
 
 @dataclass(frozen=True)
 class DarcyBC:
@@ -158,7 +162,7 @@ class DarcyPhysics(Physics):
 
     domain_name = "darcy"
 
-    def __init__(self, bc: DarcyBC | None = None, solver: str = "dense"):
+    def __init__(self, bc: DarcyBC | None = None, solver: str = "auto"):
         self.bc = bc or DarcyBC()
         self.solver = solver
 
@@ -172,9 +176,15 @@ class DarcyPhysics(Physics):
         return torch.cat([r.flatten(1), bc], dim=1)
 
     def solve_dependent(self, x: torch.Tensor, h: float) -> torch.Tensor:
-        """Exact projection of ``p`` for fixed ``k``: re-solve the flow. ``k`` is returned unchanged."""
+        """Exact projection of ``p`` for fixed ``k``: re-solve the flow. ``k`` is returned unchanged.
+
+        ``solver="auto"`` (default) is the dense solve up to ``DENSE_MAX_UNKNOWNS`` unknowns and CG above.
+        """
         k = x[:, 0]
-        p = solve_pressure(k.detach(), h, self.bc, method=self.solver)
+        method = self.solver
+        if method == "auto":
+            method = "dense" if (k.shape[1] - 2) * k.shape[2] <= DENSE_MAX_UNKNOWNS else "cg"
+        p = solve_pressure(k.detach(), h, self.bc, method=method)
         return torch.stack([k, p], dim=1)
 
     def solve(self, k: torch.Tensor, h: float) -> torch.Tensor:

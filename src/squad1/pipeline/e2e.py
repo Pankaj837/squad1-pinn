@@ -239,8 +239,15 @@ def build_toy_generator(
     cond_dim: int = 0,
     hidden: int = 64,
     depth: int = 3,
+    cond_vec: torch.Tensor | None = None,
 ) -> tuple[DiT, DiffusionScheduler, dict[str, list[float]]]:
-    """Train a small DiT on on-manifold synthetic data (CPU-friendly demo/CI generator; replace with the real DiT)."""
+    """Train a small DiT on on-manifold synthetic data (CPU-friendly demo/CI generator; replace with the real DiT).
+
+    ``cond_dim > 0`` needs ``cond_vec (n_train, cond_dim)``, one row per sample of
+    ``make_dataset(domain, n_train, size, seed=seed)``: without it the conditioning would never be trained.
+    """
+    if bool(cond_dim) != (cond_vec is not None):
+        raise ContractError("cond_dim > 0 needs cond_vec (n_train, cond_dim), and cond_vec needs cond_dim > 0")
     data, _ = make_dataset(domain, n_train, size, seed=seed)
     scheduler = DiffusionScheduler(100)
     seed_everything(seed)
@@ -250,6 +257,7 @@ def build_toy_generator(
         scheduler,
         data,
         TrainConfig(steps=train_steps, batch_size=32, lr=2e-3, seed=seed, log_every=max(train_steps // 6, 1)),
+        cond_vec=cond_vec,
     )
     return ema, scheduler, hist
 
