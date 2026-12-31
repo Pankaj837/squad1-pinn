@@ -128,7 +128,8 @@ _PRIORITY = {"neumann": 0, "robin": 1, "dirichlet": 2}  # at shared corners the 
 def rasterize(spec: BoundarySpec, height: int, width: int | None = None) -> torch.Tensor:
     """Return ``(Cc, H, W)`` float32.
 
-    Two segments on the *same side* that overlap with different kinds are an error. Where different sides meet
+    Two segments on the *same side* that overlap with different kinds or values are an error, except for the one cell
+    that two adjoining segments share (the later one wins). Where different sides meet
     (corners) the stronger condition wins: Dirichlet > Robin > Neumann (standard finite-volume convention, e.g. the
     Darcy solver's Dirichlet rows at ``x_min``/``x_max`` with no-flow walls).
     """
@@ -146,6 +147,12 @@ def rasterize(spec: BoundarySpec, height: int, width: int | None = None) -> torc
         if bool(((prev >= 0) & (prev != k)).any()):
             raise ConditioningError(f"segments on {seg.side} overlap with different kinds")
         occ[r, c] = k
+        for earlier in spec.segments:
+            if earlier is seg:
+                break
+            shared = min(seg.end, earlier.end) - max(seg.start, earlier.start)
+            if earlier.side == seg.side and earlier.value != seg.value and shared > 1e-9:
+                raise ConditioningError(f"segments on {seg.side} overlap with different values")
     channels = {
         "dirichlet": ("dirichlet_mask", "dirichlet_value"),
         "neumann": ("neumann_mask", "neumann_flux"),

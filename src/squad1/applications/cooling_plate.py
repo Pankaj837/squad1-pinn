@@ -4,8 +4,9 @@ Model (depth-averaged 2-D reduced-order model — **illustrative constants, not 
 
 1. *Flow*: Darcy flow through the permeability layout ``k`` (channels = high ``k``), inlet at ``x_min``, outlet at
    ``x_max`` (same FV discretisation as :mod:`squad1.physics.darcy`). The pump delivers a fixed flow rate ``Q_pump`` so
-   the
-   required pressure drop is ``dp = dp_scale * Q_pump / Q_nd`` and the velocities scale by the same factor.
+   the required pressure drop is ``dp = dp_scale * dp_nd * Q_pump / Q_nd``. At a fixed flow rate per unit depth it
+   does not depend on the plate length (a square Darcy plate). The velocities are ``-k grad p`` times
+   ``Q_pump / (Q_nd * length)``.
 2. *Heat*: steady conduction–advection ``rho_c u.grad T = div(kappa grad T) + S`` (upwind advection, harmonic-mean
    conductivity, coolant enters at ``T_in`` on ``x_min``, insulated walls) with a uniform volumetric heat load ``S``.
 3. Reported quantities — ``max_temperature_C``, ``pressure_drop_kPa``, ``relative_weight`` (solid fraction),
@@ -48,7 +49,7 @@ class CoolingParams:
     )
     rho_c: float = 4.18e6  # volumetric heat capacity of the coolant, J/m^3/K
     q_pump: float = 1.0e-3  # imposed coolant flow rate per unit depth, m^2/s
-    dp_scale_kpa: float = 1.4e4  # calibration: kPa per unit (Q_pump / Q_nd)
+    dp_scale_kpa: float = 1.4e5  # calibration: kPa per unit (Q_pump / Q_nd)
     t_target_c: float = 45.0
     dp_target_kpa: float = 10.0
     min_solid_fraction: float = 0.25  # structural minimum: at least this share of the plate must stay solid
@@ -101,6 +102,10 @@ class CoolingPlate:
             raise PhysicsError("k must be finite and strictly positive")
         P = self.p
         _, H, W = k.shape
+        if not math.isclose(h_nd, 1.0 / (H - 1), rel_tol=1e-3):
+            raise ContractError(
+                f"h_nd={h_nd:g} does not fit a unit-length plate with H={H}: expected {1.0 / (H - 1):g}"
+            )
         dp_nd = self.bc.p_left - self.bc.p_right
         p = solve_pressure(k, h_nd, self.bc, method="dense")
         qx, qy = face_fluxes(k, p, h_nd)  # k * dp/dn
@@ -115,7 +120,7 @@ class CoolingPlate:
         tmax = interior.flatten(1).max(dim=1).values
         beta = 1.0 / smooth_max_k  # log-sum-exp is an upper bound of the max, within ln(N)/beta
         tsmooth = torch.logsumexp(beta * interior.flatten(1), dim=1) / beta
-        dp_kpa = P.dp_scale_kpa * scale * dp_nd
+        dp_kpa = P.dp_scale_kpa * P.q_pump / q_nd.clamp_min(1e-30) * dp_nd
         hard = _channel_fraction(k, P, hard=True)
         # energy balance: enthalpy leaving through the outlet row - entering at the inlet == total heat source
         rho_c = P.rho_c
@@ -235,6 +240,9 @@ def optimize_layout(
     cfg = cfg or LayoutConfig()
     if candidate.domain not in ("cooling_plate", "darcy"):
         raise ContractError("optimize_layout needs a 'cooling_plate' (or 'darcy') candidate")
+    for name, value in candidate.boundary.items():
+        if name in ("p_left", "p_right") and not math.isclose(float(value), getattr(plate.bc, name), abs_tol=1e-12):
+            raise ContractError(f"candidate has {name}={value}, but the plate was built with {getattr(plate.bc, name)}")
     t0 = time.perf_counter()
     P = plate.p
     spec = get_domain(candidate.domain)

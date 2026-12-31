@@ -6,7 +6,7 @@
 | Area | What this package does | Basis |
 |---|---|---|
 | Hard-constraint projection at inference | Gauss–Newton minimum-norm steps onto `c(x) = 0` (+ active set, LM damping, exact-solve fallback) instead of a fixed-step penalty descent | Utkarsh et al. 2025, *Physics-Constrained Flow Matching: Sampling Generative Models with Hard Constraints* |
-| Why penalties stall | gradient descent on a Laplacian-type residual is ill-conditioned; measured here: GD ≈ 1e-3…1e-4 vs GN ≲ 1e-9 | Krishnapriyan et al. 2021, *Characterizing possible failure modes in PINNs*; Rathore et al. 2024, *Challenges in training PINNs: a loss landscape perspective* |
+| Why penalties are slow | gradient descent on a Laplacian-type residual is ill-conditioned; measured here: GD ≈ 1e-2…6e-4 after 300 steps vs GN ≤ 1e-8 | Krishnapriyan et al. 2021, *Characterizing possible failure modes in PINNs*; Rathore et al. 2024, *Challenges in training PINNs: a loss landscape perspective* |
 | DiT backbone | adaLN-Zero transformer blocks, patch embedding, sin-cos positions | Peebles & Xie 2023, *Scalable Diffusion Models with Transformers* |
 | Noise schedule / sampler / guidance | cosine schedule, deterministic DDIM, classifier-free guidance with a learned null condition | Nichol & Dhariwal 2021; Song, Meng & Ermon 2021; Ho & Salimans 2022 |
 | Physics-guided sampling (optional) | gradient of the physics loss of the predicted clean sample nudges each step (scale 0 by default) | Chung et al. 2023 (DPS); Huang et al. 2024 (DiffusionPDE) |
@@ -19,4 +19,4 @@
 | Navier–Stokes check | Kovasznay flow (exact steady solution) | Kovasznay 1948 |
 | Topology optimisation | SIMP, density filter, optimality criteria; MBB half-beam with symmetry BCs; compliance 218.8 for 60×20, vf 0.5 is a regression value from this code, not compared with a cited reference | Sigmund 2001; Andreassen et al. 2011 |
 | Materials inverse design | RF surrogate + simplex search is a **baseline**; uncertainty-aware / generative approaches are the direction | Zeni et al. 2025 (MatterGen); GP/ensemble Bayesian optimisation |
-| Rule-string safety | allow-list AST evaluation, no `eval`/`exec` of untrusted text | standard secure-evaluation practice |
+| Rule-string safety | the text is parsed and checked against an allow-list of AST nodes; only the checked tree is evaluated, with empty builtins | standard secure-evaluation practice |

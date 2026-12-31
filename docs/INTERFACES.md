@@ -97,7 +97,8 @@ torch, numpy, scipy, cuda, device, git_commit}` plus `candidate_raw.npy`, `desig
 
 `CoolingPlate.report(k, h)` → per sample `max_temperature_C, pressure_drop_kPa, relative_weight, flow_residual,
 energy_balance_error, temperature_ok, pressure_drop_ok, structure_ok, constraints_satisfied, targets`. `structure_ok` means
-`relative_weight >= min_solid_fraction`. `constraints_satisfied` is true only if both limits hold, `structure_ok` holds and
+`relative_weight >= min_solid_fraction` and nothing more: channels are cut through the full thickness, so an exported plate can
+be in several pieces (`plate_to_stl` returns their number as `components`). `constraints_satisfied` is true only if both limits hold, `structure_ok` holds and
 `flow_residual < 1e-8`. `report` takes only `k` and solves the pressure itself, so `flow_residual` is the rounding error of
 that solve (about 1e-15 to 1e-14) and in practice never fails the check: it does not test a candidate's own pressure channel
 (use `DarcyPhysics.residual_rms` or the projection result for that). `optimize_layout` returns a design whose pressure

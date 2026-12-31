@@ -54,7 +54,7 @@ def test_train_file_loads_and_cleans_edge_cases(fitted_inverse):
     assert np.allclose(fitted_inverse._df[list(fitted_inverse.cfg.elements)].sum(axis=1), 1.0, atol=1e-6)
 
 
-def test_discovery_on_real_test_rows_is_conservative_not_optimistic(fitted_inverse, ground_truth):
+def test_reported_error_is_not_far_below_true_error_on_synthetic_test_rows(fitted_inverse, ground_truth):
     test_df = pd.read_parquet(DATA / "chemistry" / "chemistry_test.parquet").dropna()
     scales = {p: max(float(test_df[p].std()), 1e-9) for p in ground_truth["props"]}
     worse_or_equal = 0

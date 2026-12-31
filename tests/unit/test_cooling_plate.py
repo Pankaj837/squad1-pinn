@@ -216,3 +216,24 @@ def test_optimize_layout_runs_on_cuda_with_default_config():
     cand = CandidateDesign("cooling_plate", torch.stack([k, torch.zeros_like(k)], 1).cuda(), "physical", h)
     out, info = optimize_layout(CoolingPlate(), cand, LayoutConfig(steps=2))
     assert out.tensor.is_cuda and info["rejected"] == [False]
+
+
+def test_pressure_drop_does_not_depend_on_plate_length_at_fixed_flow_per_depth():
+    k = layout(3, 4)
+    dps = [
+        float(CoolingPlate(CoolingParams(plate_length_m=length)).solve(k, h)["pressure_drop_kPa"])
+        for length in (0.05, 0.1, 0.2)
+    ]
+    assert dps[0] == pytest.approx(dps[1]) and dps[2] == pytest.approx(dps[1])
+
+
+def test_wrong_grid_spacing_is_an_error():
+    with pytest.raises(ContractError, match="expected"):
+        CoolingPlate().report(layout(3, 4), 1.0)  # 1.0 is the default of CandidateDesign.h
+
+
+def test_optimize_layout_refuses_a_boundary_the_plate_does_not_have():
+    cand = DarcyPhysics(DarcyBC()).solve(layout(3, 4), h)
+    d = CandidateDesign("cooling_plate", cand, "physical", h, boundary={"p_left": 0.5, "p_right": 0.0})
+    with pytest.raises(ContractError, match="p_left"):
+        optimize_layout(CoolingPlate(), d, LayoutConfig(steps=1))

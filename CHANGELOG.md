@@ -3,6 +3,9 @@
 ## Unreleased
 
 **Fixed**
+* The truncation-error test of the analytic domains accepted wrong equations: the residual is scaled by h², so it falls 4 times per halving even for a wrong PDE. The test now needs a factor of 8 (the right equations give 14–15).
+* The cooling-plate pressure drop at a fixed flow rate depended on the plate length. It no longer does; `dp_scale_kpa` is now 1.4e5, so results for the default plate are unchanged.
+* Inputs that were silently ignored now raise: a grid spacing that does not fit the plate (it gave wrong temperatures), a candidate boundary the plate was not built with, a boundary that neither model nor physics uses, overlapping boundary segments with different values, and `--train-steps 0`.
 * `converged` / `accepted` could be true for designs outside their registered ranges. Both now require in-range channels, Gauss–Newton starts from the clamped candidate, and the exact-solve fallback is range-checked.
 * A batch with different boundary specs was projected onto the first spec's pressures, and boundaries Darcy cannot represent were ignored. Both raise `ConditioningError`.
 * `max_residual_rms_gate` did not affect `accepted`.

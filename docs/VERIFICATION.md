@@ -9,7 +9,7 @@ squad1 selftest                     # 6/6 PASS
 ruff format --check src tests       # 66 files already formatted
 ruff check src tests                # All checks passed!
 mypy                                 # Success: no issues found in 47 source files
-python -m pytest --cov=squad1       # 288 tests (one needs a GPU), coverage ≥ 85% required
+python -m pytest --cov=squad1       # 293 tests (one needs a GPU), coverage ≥ 85% required
 ```
 
 ## Headline evidence (regenerate with `python scripts/collect_evidence.py`, raw numbers in `docs/evidence.json`)
@@ -48,7 +48,7 @@ not measure that change. Timings are in `evidence.json` and depend on machine lo
 * Same channel area, different layout: straight channels Δp = **8.04 kPa**; the *same pixels shuffled* → Δp = **3405.79 kPa** (layout matters; the original algebraic model gave identical numbers for both).
 
 **Geometry** (`geometry`):
-* Lattice (BCC+edges, 2×2×2): 118 unique struts, relative density (voxel union) **0.227** vs the naive concatenated-cylinder sum **0.275** (+21% overstatement from double-counted joints) — a single watertight body.
+* Lattice (BCC+edges, 2×2×2): 118 unique struts, relative density (voxel union, including the strut halves that stick out of the node box; about 0.16 inside the box) **0.227** vs the naive concatenated-cylinder sum **0.275** (+21% overstatement from double-counted joints) — a single watertight body.
 * Topology (SIMP, MBB 60×20, vf 0.5): compliance converges to **218.8** (a regression value from this code; not compared with a cited reference), volume error `1.9e-7`.
 * Cantilever vs. Timoshenko beam theory: compliance ratio **0.993** (within 1%).
 
