@@ -147,11 +147,11 @@ def rasterize(spec: BoundarySpec, height: int, width: int | None = None) -> torc
         if bool(((prev >= 0) & (prev != k)).any()):
             raise ConditioningError(f"segments on {seg.side} overlap with different kinds")
         occ[r, c] = k
-        for other in spec.segments:
-            if other is seg:
+        for earlier in spec.segments:
+            if earlier is seg:
                 break
-            shared = min(seg.end, other.end) - max(seg.start, other.start)
-            if other.side == seg.side and other.value != seg.value and shared > 1e-9:
+            shared = min(seg.end, earlier.end) - max(seg.start, earlier.start)
+            if earlier.side == seg.side and earlier.value != seg.value and shared > 1e-9:
                 raise ConditioningError(f"segments on {seg.side} overlap with different values")
     channels = {
         "dirichlet": ("dirichlet_mask", "dirichlet_value"),
