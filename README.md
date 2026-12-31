@@ -86,8 +86,8 @@ print(result.residual_rms_before, result.residual_rms_after, result.converged, r
 ```
 
 ## Guarantees enforced by tests
-* **Physics is not zero**: every domain has a negative control (a wrong field must give a large residual). Darcy, Biot, Laplace, stress equilibrium and Navier–Stokes are tested against analytic or manufactured solutions; reaction–diffusion, diffusion–decay and thermal advection against numerically solved fields. Finite-difference gradient checks cover Darcy and the cooling plate.
-* **Projection is hard**: Gauss–Newton reaches residual ≲ 1e-9 where gradient descent stalls ~1e-3; `converged` also requires every channel inside its registered range; rejected samples return **bit-identical input**.
+* **Physics is not zero**: every domain has a negative control (white noise must give a large residual). Darcy, Biot, Laplace, stress equilibrium and Navier–Stokes are tested against analytic or manufactured solutions; reaction–diffusion, diffusion–decay and thermal advection against fields solved with the same discrete equations, which is a self-consistency check. Navier–Stokes and stress use central differences on one grid, so a checkerboard pressure or stress pattern gives zero residual, and the library domains do not constrain boundary values. Finite-difference gradient checks cover Darcy and the cooling plate.
+* **Projection is hard**: Gauss–Newton reaches a residual of 1e-8 or less (its stopping tolerance), where gradient descent is still near 1e-3 after hundreds of steps; `converged` also requires every channel inside its registered range; rejected samples return **bit-identical input**.
 * **Interfaces fail loudly**: NaN/Inf, wrong shapes, wrong channel counts, un-normalised values, mismatched `Dv`/`Cc`, unknown tokens, unsafe expressions — each raises a typed error (`squad1.errors`).
 * **Reproducible**: explicit seeds, config hash + versions in every output JSON.
 

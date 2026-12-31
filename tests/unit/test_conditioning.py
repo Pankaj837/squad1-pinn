@@ -275,3 +275,17 @@ def test_cond_field_batch():
         cond_field_batch([], 8)
     with pytest.raises(ConditioningError):
         describe(torch.zeros(3, 4, 4))
+
+
+def test_overlapping_segments_with_different_values_are_an_error():
+    from squad1.conditioning import BoundarySegment, BoundarySpec
+    from squad1.conditioning.boundary import rasterize
+
+    def spec(a, b):
+        return BoundarySpec(
+            (BoundarySegment("x_min", "dirichlet", 0.7, *a), BoundarySegment("x_min", "dirichlet", 0.2, *b))
+        )
+
+    with pytest.raises(ConditioningError, match="different values"):
+        rasterize(spec((0.0, 1.0), (0.0, 1.0)), 16)
+    rasterize(spec((0.0, 0.5), (0.5, 1.0)), 16)  # adjoining segments are fine

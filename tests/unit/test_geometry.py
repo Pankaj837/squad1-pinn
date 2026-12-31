@@ -173,7 +173,7 @@ def test_mbb_optimisation_converges_to_a_binary_truss_like_design():
     assert r.compliance[-1] < 0.5 * r.compliance[0] and r.converged
     assert r.compliance[-1] == pytest.approx(
         218.8, rel=0.03
-    )  # published top88 benchmark range (60x20, vf 0.5, density filter)
+    )  # regression value of this code (60x20, vf 0.5, density filter), not a published reference
     assert abs(r.volume - 0.5) < 2e-3
     assert r.grayness < 0.35 and r.density.min() >= 0.0 and r.density.max() <= 1.0
     assert np.all(np.diff(r.compliance[10:]) < 0.02 * r.compliance[10])  # (near-)monotone after warm-up

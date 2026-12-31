@@ -43,7 +43,8 @@ def test_truncation_error_converges(name):
     for size in (17, 33):
         x = P.sample(2, size, seed=3).double()
         errs.append(P.residual_rms(x, 1 / (size - 1)).mean().item())
-    assert errs[1] < errs[0] / 2.5  # >= ~1.3 order (float32 sampling limits the ratio)
+    # The residual is scaled by h^2, so halving h divides it by 4 even for a wrong equation. 2nd order gives about 16.
+    assert errs[1] < errs[0] / 8
 
 
 @pytest.mark.parametrize("name", NEWTON)

@@ -191,7 +191,12 @@ class Squad1Pipeline:
             cond_field = cond_field_batch(boundary, model.img_size, n if isinstance(boundary, BoundarySpec) else None)
             if cond_field.shape[0] != n:
                 raise ConditioningError(f"boundary batch {cond_field.shape[0]} != n {n}")
-        bc_meta = _shared_darcy_bc(boundary) if cfg.domain in ("darcy", "cooling_plate", "darcy_biot") else {}
+        is_darcy = cfg.domain in ("darcy", "cooling_plate", "darcy_biot")
+        if boundary is not None and not model.field_channels and not is_darcy:
+            raise ConditioningError(
+                f"neither the model nor the {cfg.domain!r} physics uses a boundary: it would be ignored"
+            )
+        bc_meta = _shared_darcy_bc(boundary) if is_darcy else {}
         h = 1.0 / (model.img_size - 1)
         spec = get_domain(cfg.domain)
         physics = physics_for(

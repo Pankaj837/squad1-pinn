@@ -66,6 +66,8 @@ def _cmd_selftest(_args: argparse.Namespace) -> int:
 def _cmd_demo(args: argparse.Namespace) -> int:
     from squad1.pipeline import E2EConfig, Squad1Pipeline, build_toy_generator, summarize
 
+    if args.train_steps < 1:
+        raise SystemExit("--train-steps must be at least 1")
     print(f"training a toy Darcy generator ({args.train_steps} steps, {args.size}x{args.size}) ...")
     model, sched, hist = build_toy_generator(
         "darcy", args.size, train_steps=args.train_steps, n_train=96, seed=args.seed, hidden=48, depth=2

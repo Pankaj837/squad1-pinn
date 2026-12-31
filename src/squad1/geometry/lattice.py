@@ -147,7 +147,11 @@ def build_solid(
     min_feature: float = 0.3,
     density_range: tuple[float, float] = (0.02, 0.60),
 ) -> tuple[Mesh, LatticeReport, MeshStats]:
-    """Fused solid mesh + manufacturability report. ``min_feature`` is the smallest printable strut *diameter* (mm)."""
+    """Fused solid mesh + manufacturability report. ``min_feature`` is the smallest printable strut *diameter* (mm).
+
+    The relative density is all strut material divided by the volume of the node box. Struts on the faces of the box
+    stick out by one radius, and that part is counted too, so for a few cells it is above the density inside the box.
+    """
     occ = rasterize(graph, radius, voxel)
     lo = graph.nodes.min(axis=0) - (radius + voxel)
     mesh = voxels_to_mesh(occ, voxel, tuple(lo - 0.5 * voxel))

@@ -239,3 +239,11 @@ def test_unused_conditioning_is_rejected_not_ignored(toy):
     model, sched, _ = toy
     with pytest.raises(ConditioningError):
         Squad1Pipeline(model, sched, config=E2EConfig(n=1, steps=3)).run([ITEM])
+
+
+def test_boundary_that_nothing_would_use_is_an_error():
+    model = DiT(img_size=16, patch_size=4, in_channels=1, hidden_size=32, depth=1, num_heads=2)
+    pipe = Squad1Pipeline(model, DiffusionScheduler(20), config=E2EConfig(domain="laplace_heat", n=1, steps=2))
+    spec = BoundarySpec((BoundarySegment("x_min", "dirichlet", 0.7),))
+    with pytest.raises(ConditioningError, match="ignored"):
+        pipe.run(boundary=spec)

@@ -7,7 +7,8 @@ composition simplex -> physical sanity checks -> error reporting that includes t
 Error-reporting features (compared with the first baseline):
   * the score used for search *and* the reported ``target_error`` include the surrogate's out-of-bag variance, so the
     reported error is not the optimistic point estimate of a model that was just optimised against;
-  * ``target_satisfied`` states explicitly whether every property is within ``target_tolerance_std`` dataset-stds;
+  * ``target_satisfied`` states whether every property *predicted by the surrogate* is within ``target_tolerance_std``
+    dataset-stds. The true property may not be: the out-of-bag error can be larger than the tolerance;
   * ``surrogate_oob_rmse`` / ``surrogate_tree_std`` expose the model's own uncertainty;
   * the search space is the neighbourhood of dataset rows — a Random Forest cannot extrapolate, so targets outside the
     data hull come back with ``target_satisfied=False`` (never silently).
